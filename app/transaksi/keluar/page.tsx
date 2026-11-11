@@ -1,39 +1,42 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { FileSpreadsheet, ArrowDownToLine } from "lucide-react";
+import { FileSpreadsheet, ArrowLeft } from "lucide-react";
 import { getFullInventoryReport } from "@/lib/services/inventory";
 import { OutgoingTransactionForm } from "@/components/transactions/outgoing-form";
-import { formatDateId, formatRupiah } from "@/lib/utils";
 
 async function OutgoingPageContent() {
   const report = await getFullInventoryReport(1, 2026);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border-2 border-slate-300 bg-white p-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-            Transaksi Barang Keluar (Penyaluran SPPB Unit Kerja)
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+            Tambah Surat Pengeluaran Barang (SPPB) Baru
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600">
-            Salurkan Komponen ALE ke BRIDA Provinsi Sumsel, UPTB SSTP, atau UPTB
-            KRS dengan validasi sisa stok real-time.
+          <p className="text-sm text-slate-600">
+            Atau Bapak dapat langsung mengubah angka pembagian BRIDA / SSTP /
+            KRS di{" "}
+            <Link href="/" className="font-bold text-emerald-700 underline">
+              Buku Kerja Utama (Excel)
+            </Link>{" "}
+            dengan lebih mudah.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Link
-            href="/transaksi/masuk"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            href="/"
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800"
           >
-            <ArrowDownToLine className="h-3.5 w-3.5 text-blue-600" />
-            Ke Form Barang Masuk
+            <ArrowLeft className="h-4 w-4" />
+            Kembali ke Buku Kerja Utama
           </Link>
           <Link
-            href="/laporan?tab=pengeluaran"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+            href="/?sheet=pengeluaran"
+            className="inline-flex items-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
-            Lihat Buku Pengeluaran
+            <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
+            Lihat Sheet Pengeluaran
           </Link>
         </div>
       </div>
@@ -44,102 +47,6 @@ async function OutgoingPageContent() {
         defaultSemester={report.semester}
         defaultYear={report.budgetYear}
       />
-
-      {/* History of Outgoing Shipments */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Riwayat Dokumen SPPB Pengeluaran Barang
-            </h3>
-            <p className="text-xs text-slate-500">
-              {report.outgoingGroups.length} dokumen penyaluran tercatat pada
-              Semester {report.semester} Tahun {report.budgetYear}
-            </p>
-          </div>
-          <span className="text-xs font-bold text-amber-800 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
-            Total Tersalurkan: {formatRupiah(report.metrics.totalOutgoingValue)}
-          </span>
-        </div>
-
-        <div className="divide-y divide-slate-200">
-          {report.outgoingGroups.map((group, gIdx) => {
-            const nonZeroRows = group.rows.filter((r) => r.quantity > 0);
-            return (
-              <div key={group.shipmentId} className="p-4 sm:p-5 space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 rounded-xl p-3 border border-slate-200">
-                  <div>
-                    <div className="text-xs font-bold text-slate-900">
-                      {gIdx + 1}. Unit Penerima:{" "}
-                      <span className="text-blue-700">
-                        {group.workUnitFullName}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 font-mono">
-                      No. SPPB: {group.sppbNo} • Tgl Keluar:{" "}
-                      {formatDateId(group.shipmentDate)} • Tgl Penyerahan:{" "}
-                      {formatDateId(group.deliveryDate)}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-xs font-bold text-slate-900">
-                      Subtotal Unit: {formatRupiah(group.totalValue)}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {nonZeroRows.length} jenis barang ({group.totalQuantity}{" "}
-                      satuan)
-                    </div>
-                  </div>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="text-slate-600 border-b border-slate-200">
-                        <th className="py-1.5 px-2 w-12 text-center">
-                          No Urut
-                        </th>
-                        <th className="py-1.5 px-2">Nama Barang</th>
-                        <th className="py-1.5 px-2 text-center">Qty Keluar</th>
-                        <th className="py-1.5 px-2 text-center">Satuan</th>
-                        <th className="py-1.5 px-2 text-right">Harga Satuan</th>
-                        <th className="py-1.5 px-2 text-right">Jumlah Harga</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {nonZeroRows.map((r) => (
-                        <tr key={r.itemId} className="hover:bg-slate-50">
-                          <td className="py-1.5 px-2 text-center text-slate-500">
-                            {r.noUrut}
-                          </td>
-                          <td className="py-1.5 px-2 font-medium text-slate-900">
-                            {r.itemName}{" "}
-                            <span className="text-slate-400 font-normal">
-                              ({r.specification})
-                            </span>
-                          </td>
-                          <td className="py-1.5 px-2 text-center font-bold text-amber-700">
-                            {r.quantity}
-                          </td>
-                          <td className="py-1.5 px-2 text-center text-slate-600">
-                            {r.unit}
-                          </td>
-                          <td className="py-1.5 px-2 text-right font-mono">
-                            {formatRupiah(r.unitPrice, false)}
-                          </td>
-                          <td className="py-1.5 px-2 text-right font-mono font-semibold">
-                            {formatRupiah(r.totalPrice, false)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 }
@@ -148,8 +55,8 @@ export default function OutgoingTransactionPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          Memuat halaman transaksi barang keluar...
+        <div className="rounded-2xl border-2 border-slate-300 bg-white p-8 text-center text-base font-bold text-slate-600">
+          Memuat halaman pengeluaran barang...
         </div>
       }
     >
