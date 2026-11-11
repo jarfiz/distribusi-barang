@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useForm, useFieldArray, useWatch } from "react-hook-form";
 import {
   Plus,
   Trash2,
@@ -46,7 +46,7 @@ export function OutgoingTransactionForm({
   const availableItems = items.filter((i) => i.remainingQty > 0);
   const defaultItem = availableItems[0] ?? items[0];
 
-  const { register, control, handleSubmit, watch, setValue } =
+  const { register, control, handleSubmit, setValue } =
     useForm<OutgoingShipmentInput>({
       defaultValues: {
         shipmentDate: "2026-03-26",
@@ -73,7 +73,7 @@ export function OutgoingTransactionForm({
     name: "rows",
   });
 
-  const watchedRows = watch("rows");
+  const watchedRows = useWatch({ control, name: "rows" });
   const stockMap = new Map(items.map((i) => [i.itemId, i]));
 
   // Calculate total requested per item across all rows to detect multi-row over-allocation

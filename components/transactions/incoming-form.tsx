@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useForm, useFieldArray, useWatch } from "react-hook-form";
 import {
   Plus,
   Trash2,
@@ -46,7 +46,6 @@ export function IncomingTransactionForm({
     register,
     control,
     handleSubmit,
-    watch,
     setValue,
     reset,
     formState: { errors },
@@ -85,8 +84,8 @@ export function IncomingTransactionForm({
     name: "rows",
   });
 
-  const watchedVendorMode = watch("vendorMode");
-  const watchedRows = watch("rows");
+  const watchedVendorMode = useWatch({ control, name: "vendorMode" });
+  const watchedRows = useWatch({ control, name: "rows" });
 
   const grandTotal = (watchedRows || []).reduce((acc, row) => {
     const qty = Number(row?.quantity) || 0;
