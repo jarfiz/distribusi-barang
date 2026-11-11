@@ -16,6 +16,7 @@ import {
   Truck,
   FileText,
   Filter,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 import type {
@@ -36,6 +37,10 @@ import {
   saveWorkUnitAction,
   deleteWorkUnitAction,
 } from "@/lib/actions/crud";
+import {
+  resetDatabaseToInitialExcelAction,
+  clearAllDataForOfficialUseAction,
+} from "@/lib/actions/transactions";
 import { formatDateId, formatRupiah, formatNumber } from "@/lib/utils";
 
 const WORKBOOK_SHEETS = [
@@ -76,8 +81,8 @@ const WORKBOOK_SHEETS = [
   },
   {
     id: "master",
-    shortTitle: "8. Data CV & Unit Kerja",
-    desc: "Kelola Daftar Rekanan (CV) & Unit Penerima",
+    shortTitle: "8. Data CV, Unit & Reset",
+    desc: "Kelola CV, Unit Penerima, & Kosongkan Data Contoh",
   },
 ] as const;
 
@@ -267,7 +272,11 @@ export function ExcelWorkbook({
 
   const handleSaveReceiptHeader = () => {
     startTransition(async () => {
-      const res = await updateReceiptHeaderAction(receiptForm);
+      const res = await updateReceiptHeaderAction({
+        ...receiptForm,
+        semester: report.semester,
+        budgetYear: report.budgetYear,
+      });
       if (res.success) {
         toast.success(res.message);
         setEditingReceiptId(null);
@@ -277,6 +286,48 @@ export function ExcelWorkbook({
       }
     });
   };
+
+  const handleClearForOfficialUse = () => {
+    if (
+      !window.confirm(
+        "KOSONGKAN DATA CONTOH (MULAI PENGGUNAAN RESMI):\n\nApakah Bapak yakin ingin menghapus seluruh 18 barang contoh & riwayat transaksinya agar tabel menjadi kosong (0 barang) dan siap diisi data resmi yang baru?\n\n(Daftar Unit Kerja BRIDA, SSTP, dan KRS tetap tersimpan)"
+      )
+    ) {
+      return;
+    }
+    startTransition(async () => {
+      const res = await clearAllDataForOfficialUseAction();
+      if (res.success) {
+        toast.success(res.message);
+        router.refresh();
+      } else {
+        toast.error(res.message);
+      }
+    });
+  };
+
+  const handleLoadReferenceData = () => {
+    if (
+      !window.confirm(
+        "MUAT DATA CONTOH REFERENSI EXCEL:\n\nApakah Bapak ingin menampilkan kembali 18 barang contoh dari Buku Excel Semester I (Total Rp 7.516.000) sebagai bahan referensi?"
+      )
+    ) {
+      return;
+    }
+    startTransition(async () => {
+      const res = await resetDatabaseToInitialExcelAction();
+      if (res.success) {
+        toast.success(res.message);
+        router.refresh();
+      } else {
+        toast.error(res.message);
+      }
+    });
+  };
+
+  const isSeedReferenceLoaded =
+    report.master.receipts.some((r) => r.id === "receipt-sativa-2026-01") ||
+    report.stockSummaries.some((i) => i.itemId.startsWith("item-ale-0"));
 
   const handleSaveIncomingItemRow = (incomingItemId: string) => {
     startTransition(async () => {
@@ -441,6 +492,29 @@ export function ExcelWorkbook({
            =================================================================== */}
         {activeSheet === "utama" && (
           <div className="space-y-6">
+            {/* Banner Mode Data Contoh Referensi vs Mode Resmi */}
+            {isSeedReferenceLoaded && (
+              <div className="no-print rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
+                <div className="space-y-1">
+                  <div className="text-sm sm:text-base font-extrabold text-amber-950 flex items-center gap-2">
+                    📌 Saat Ini Menampilkan 18 Data Contoh (Referensi Buku Excel Semester I)
+                  </div>
+                  <p className="text-xs sm:text-sm text-amber-900">
+                    Data ini disediakan sebagai contoh referensi awal. Jika Bapak sudah paham cara penggunaannya dan ingin mulai memakai aplikasi secara resmi dari nol (tabel kosong), silakan klik tombol di samping:
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleClearForOfficialUse}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-700 px-5 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-rose-800 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Kosongkan Data Contoh (Mulai Resmi)
+                </button>
+              </div>
+            )}
+
             {/* Kotak Info Surat / Faktur Aktif */}
             <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -482,34 +556,47 @@ export function ExcelWorkbook({
                       </div>
                     </div>
                   ) : (
-                    <p className="text-sm text-slate-500">
-                      Belum ada dokumen penerimaan.
+                    <p className="mt-1 text-sm text-slate-600">
+                      Belum ada dokumen surat penerimaan aktif. Klik tombol{" "}
+                      <strong>&ldquo;Isi Nomor Surat / Faktur&rdquo;</strong> di
+                      samping atau langsung tambah barang baru di bawah.
                     </p>
                   )}
                 </div>
 
-                {primaryReceipt && editingReceiptId !== primaryReceipt.id && (
+                {!editingReceiptId && (
                   <button
                     type="button"
                     onClick={() => {
-                      setEditingReceiptId(primaryReceipt.id);
+                      setEditingReceiptId(primaryReceipt?.id ?? "NEW");
                       setReceiptForm({
-                        receiptId: primaryReceipt.id,
-                        receiptDate: toInputDate(primaryReceipt.receiptDate),
-                        vendorId: primaryReceipt.vendorId,
-                        invoiceNo: primaryReceipt.invoiceNo,
-                        invoiceDate: toInputDate(primaryReceipt.invoiceDate),
-                        bastNo: primaryReceipt.bastNo,
-                        bastDate: toInputDate(primaryReceipt.bastDate),
-                        orderNo: primaryReceipt.orderNo ?? "",
-                        orderDate: toInputDate(primaryReceipt.orderDate),
-                        notes: primaryReceipt.notes ?? "",
+                        receiptId: primaryReceipt?.id ?? "NEW",
+                        receiptDate: toInputDate(primaryReceipt?.receiptDate),
+                        vendorId:
+                          primaryReceipt?.vendorId ??
+                          report.master.vendors[0]?.id ??
+                          "",
+                        invoiceNo:
+                          primaryReceipt?.invoiceNo ??
+                          `01/FAKTUR/BRIDA/${report.budgetYear}`,
+                        invoiceDate: toInputDate(primaryReceipt?.invoiceDate),
+                        bastNo:
+                          primaryReceipt?.bastNo ??
+                          `01/BA/STP/BRIDA/${report.budgetYear}`,
+                        bastDate: toInputDate(primaryReceipt?.bastDate),
+                        orderNo:
+                          primaryReceipt?.orderNo ??
+                          `01/PES/BRIDA/${report.budgetYear}`,
+                        orderDate: toInputDate(primaryReceipt?.orderDate),
+                        notes: primaryReceipt?.notes ?? "",
                       });
                     }}
                     className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800 cursor-pointer shrink-0"
                   >
                     <Pencil className="h-4 w-4" />
-                    Ubah Nomor Surat / Faktur
+                    {primaryReceipt
+                      ? "Ubah Nomor Surat / Faktur"
+                      : "Isi Nomor Surat / Faktur"}
                   </button>
                 )}
               </div>
@@ -972,6 +1059,45 @@ export function ExcelWorkbook({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-300">
+                  {report.stockSummaries.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={12}
+                        className="border border-slate-300 px-6 py-12 text-center bg-emerald-50/40"
+                      >
+                        <div className="mx-auto max-w-xl space-y-3">
+                          <div className="text-lg font-extrabold text-emerald-950">
+                            ✅ Buku Kerja Bersih & Siap Digunakan Secara Resmi
+                          </div>
+                          <p className="text-sm text-slate-700">
+                            Seluruh data contoh/referensi telah dikosongkan. Bapak
+                            dapat mulai mencatat data barang resmi dengan klik tombol{" "}
+                            <strong>&ldquo;+ Tambah Barang Baru&rdquo;</strong> di
+                            bawah ini:
+                          </p>
+                          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                            <button
+                              type="button"
+                              onClick={startAddNewRow}
+                              className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-800 cursor-pointer"
+                            >
+                              <Plus className="h-5 w-5" />
+                              Tambah Barang Resmi Pertama
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={handleLoadReferenceData}
+                              className="inline-flex items-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-4 py-3 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
+                            >
+                              <RotateCcw className="h-4 w-4" />
+                              Tampilkan Kembali 18 Data Contoh (Referensi)
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
                   {report.stockSummaries.map((item) => {
                     const isEditing = editingItemId === item.itemId;
 
@@ -2724,6 +2850,74 @@ export function ExcelWorkbook({
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+
+            {/* PENGATURAN DATA APLIKASI: MODE PENGGUNAAN RESMI VS DATA CONTOH REFERENSI */}
+            <div className="lg:col-span-2 rounded-2xl border-2 border-slate-300 bg-slate-50 p-5 sm:p-6 space-y-4">
+              <div>
+                <h3 className="text-base sm:text-lg font-extrabold text-slate-900">
+                  ⚙️ Pengaturan Data Aplikasi (Mode Penggunaan Resmi vs Data Referensi Contoh)
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+                  Gunakan tombol di bawah ini untuk mengosongkan data contoh saat
+                  aplikasi siap digunakan secara resmi, atau memuat kembali data
+                  contoh untuk latihan/referensi.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-xl border-2 border-rose-200 bg-white p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="text-sm sm:text-base font-extrabold text-rose-900">
+                      🧹 Kosongkan Semua Barang & Transaksi (Mulai Resmi)
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-600">
+                      Menghapus seluruh daftar barang beserta riwayat penerimaan dan
+                      pengeluaran (termasuk 18 barang contoh), sehingga buku kerja
+                      menjadi bersih (0 barang) dan siap diisi data kedinasan yang
+                      resmi. Daftar Unit Kerja (BRIDA, SSTP, KRS) tetap tersimpan.
+                    </p>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={handleClearForOfficialUse}
+                      className="inline-flex items-center gap-2 rounded-xl bg-rose-700 px-5 py-3 text-sm font-extrabold text-white hover:bg-rose-800 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Kosongkan Data & Mulai Penggunaan Resmi
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border-2 border-blue-200 bg-white p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="text-sm sm:text-base font-extrabold text-blue-900">
+                      🔄 Tampilkan Kembali 18 Data Contoh Referensi Excel
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-600">
+                      Memuat kembali 18 barang contoh beserta Faktur CV. Sativa Jaya
+                      dan SPPB senilai Rp 7.516.000 (sesuai file{" "}
+                      <code className="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">
+                        1. BUKU TERIMA DAN KELUAR ALE SMT I.xls
+                      </code>
+                      ) sebagai bahan referensi atau simulasi.
+                    </p>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={handleLoadReferenceData}
+                      className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-extrabold text-white hover:bg-blue-800 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      Muat 18 Data Contoh Referensi
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

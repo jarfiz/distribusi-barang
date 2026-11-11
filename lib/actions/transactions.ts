@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
-import { db, ensureDbReady, seedDatabase } from "@/db";
+import {
+  db,
+  ensureDbReady,
+  seedDatabase,
+  clearSeedAndTransactionData,
+} from "@/db";
 import {
   items,
   vendors,
@@ -300,13 +305,37 @@ export async function resetDatabaseToInitialExcelAction(): Promise<{
     return {
       success: true,
       message:
-        "Data berhasil di-reset ke kondisi awal buku Excel (18 item, Total Rp 7.516.000)!",
+        "Data referensi contoh (18 barang Excel, Total Rp 7.516.000) berhasil dimuat kembali!",
     };
   } catch (err) {
     console.error("Error resetDatabaseToInitialExcelAction:", err);
     return {
       success: false,
-      message: "Gagal me-reset database.",
+      message: "Gagal memuat data contoh.",
+    };
+  }
+}
+
+export async function clearAllDataForOfficialUseAction(): Promise<{
+  success: boolean;
+  message: string;
+}> {
+  try {
+    await clearSeedAndTransactionData();
+    revalidatePath("/");
+    revalidatePath("/transaksi/masuk");
+    revalidatePath("/transaksi/keluar");
+    revalidatePath("/laporan");
+    return {
+      success: true,
+      message:
+        "Seluruh data contoh/referensi berhasil dikosongkan! Buku kerja sekarang bersih dan siap digunakan secara resmi.",
+    };
+  } catch (err) {
+    console.error("Error clearAllDataForOfficialUseAction:", err);
+    return {
+      success: false,
+      message: "Gagal mengosongkan data.",
     };
   }
 }

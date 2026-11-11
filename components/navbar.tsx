@@ -7,23 +7,46 @@ import {
   FileSpreadsheet,
   Download,
   RotateCcw,
+  Trash2,
   ArrowDownToLine,
   ArrowUpFromLine,
   Printer,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { resetDatabaseToInitialExcelAction } from "@/lib/actions/transactions";
+import {
+  resetDatabaseToInitialExcelAction,
+  clearAllDataForOfficialUseAction,
+} from "@/lib/actions/transactions";
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  const handleReset = () => {
+  const handleClearForOfficialUse = () => {
     if (
       !window.confirm(
-        "Apakah Bapak yakin ingin mengembalikan seluruh data ke kondisi awal file Excel (18 barang, Total Rp 7.516.000)?"
+        "KOSONGKAN DATA CONTOH (MULAI RESMI):\n\nApakah Bapak yakin ingin menghapus seluruh data contoh/referensi (18 barang & transaksi) agar tabel menjadi kosong dan siap diisi data resmi yang baru?\n\n(Daftar Unit Kerja BRIDA, SSTP, dan KRS tetap tersimpan)"
+      )
+    ) {
+      return;
+    }
+    startTransition(async () => {
+      const res = await clearAllDataForOfficialUseAction();
+      if (res.success) {
+        toast.success(res.message);
+        router.refresh();
+      } else {
+        toast.error(res.message);
+      }
+    });
+  };
+
+  const handleResetToReference = () => {
+    if (
+      !window.confirm(
+        "MUAT DATA CONTOH REFERENSI:\n\nApakah Bapak ingin menampilkan kembali 18 barang contoh dari file Excel asli (Total Rp 7.516.000) sebagai bahan referensi?"
       )
     ) {
       return;
@@ -120,15 +143,26 @@ export function Navbar() {
 
             <button
               type="button"
-              onClick={handleReset}
+              onClick={handleClearForOfficialUse}
+              disabled={isPending}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300/80 bg-rose-900/80 px-3 py-2.5 text-xs font-bold text-white hover:bg-rose-800 transition-colors cursor-pointer disabled:opacity-50"
+              title="Kosongkan 18 data contoh referensi untuk mulai mengisi data resmi dari nol"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Kosongkan Data (Mulai Resmi)
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetToReference}
               disabled={isPending}
               className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/60 bg-emerald-900/60 px-3 py-2.5 text-xs font-semibold text-emerald-100 hover:bg-emerald-900 transition-colors cursor-pointer disabled:opacity-50"
-              title="Kembalikan data ke kondisi awal sesuai file Excel asli"
+              title="Tampilkan kembali 18 barang contoh referensi sesuai file Excel asli"
             >
               <RotateCcw
                 className={cn("h-3.5 w-3.5", isPending && "animate-spin")}
               />
-              Reset Data Awal
+              Muat Contoh Excel
             </button>
           </div>
         </div>

@@ -289,6 +289,8 @@ export interface UpdateReceiptHeaderPayload {
   orderNo: string;
   orderDate: string;
   notes?: string;
+  semester?: number;
+  budgetYear?: number;
 }
 
 export async function updateReceiptHeaderAction(
@@ -296,11 +298,16 @@ export async function updateReceiptHeaderAction(
 ): Promise<{ success: boolean; message: string }> {
   try {
     await ensureDbReady();
-    await db
-      .update(incomingReceipts)
-      .set({
+    const semester = payload.semester || 1;
+    const budgetYear = payload.budgetYear || 2026;
+    const vendorId = payload.vendorId || INITIAL_VENDOR.id;
+
+    if (!payload.receiptId || payload.receiptId === "NEW") {
+      const newReceiptId = `receipt-${semester}-${budgetYear}-${Date.now()}`;
+      await db.insert(incomingReceipts).values({
+        id: newReceiptId,
         receiptDate: new Date(`${payload.receiptDate}T08:00:00.000Z`),
-        vendorId: payload.vendorId,
+        vendorId,
         invoiceNo: payload.invoiceNo.trim(),
         invoiceDate: new Date(`${payload.invoiceDate}T08:00:00.000Z`),
         bastNo: payload.bastNo.trim(),
@@ -309,14 +316,33 @@ export async function updateReceiptHeaderAction(
         orderDate: payload.orderDate
           ? new Date(`${payload.orderDate}T08:00:00.000Z`)
           : null,
-        notes: payload.notes?.trim() || null,
-      })
-      .where(eq(incomingReceipts.id, payload.receiptId));
+        semester,
+        budgetYear,
+        notes: payload.notes?.trim() || "Penerimaan Barang Komponen ALE",
+      });
+    } else {
+      await db
+        .update(incomingReceipts)
+        .set({
+          receiptDate: new Date(`${payload.receiptDate}T08:00:00.000Z`),
+          vendorId,
+          invoiceNo: payload.invoiceNo.trim(),
+          invoiceDate: new Date(`${payload.invoiceDate}T08:00:00.000Z`),
+          bastNo: payload.bastNo.trim(),
+          bastDate: new Date(`${payload.bastDate}T08:00:00.000Z`),
+          orderNo: payload.orderNo?.trim() || null,
+          orderDate: payload.orderDate
+            ? new Date(`${payload.orderDate}T08:00:00.000Z`)
+            : null,
+          notes: payload.notes?.trim() || null,
+        })
+        .where(eq(incomingReceipts.id, payload.receiptId));
+    }
 
     revalidateAll();
     return {
       success: true,
-      message: "Nomor & Tanggal Dokumen Penerimaan (Faktur/BAST/SP) berhasil diperbarui!",
+      message: "Nomor & Tanggal Dokumen Penerimaan (Faktur/BAST/SP) berhasil disimpan!",
     };
   } catch (err) {
     console.error("updateReceiptHeaderAction error:", err);

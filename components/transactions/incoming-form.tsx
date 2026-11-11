@@ -67,7 +67,7 @@ export function IncomingTransactionForm({
       notes: "Penambahan Persediaan Komponen ALE",
       rows: [
         {
-          mode: "existing",
+          mode: items.length > 0 ? "existing" : "new",
           itemId: items[14]?.itemId ?? items[0]?.itemId ?? "",
           newItemName: "",
           newItemSpecification: "",
@@ -395,7 +395,7 @@ export function IncomingTransactionForm({
             type="button"
             onClick={() =>
               append({
-                mode: "existing",
+                mode: items.length > 0 ? "existing" : "new",
                 itemId: items[0]?.itemId ?? "",
                 newItemName: "",
                 newItemSpecification: "",

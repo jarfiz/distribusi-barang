@@ -302,6 +302,29 @@ export async function seedDatabase(forceReset = false): Promise<void> {
   }
 }
 
+export async function clearSeedAndTransactionData(): Promise<void> {
+  await ensureDbReady();
+
+  // Delete all transactions and items so the workbook starts clean for official use
+  await db.delete(schema.outgoingItems);
+  await db.delete(schema.outgoingShipments);
+  await db.delete(schema.incomingItems);
+  await db.delete(schema.incomingReceipts);
+  await db.delete(schema.items);
+
+  // Keep base category, default vendor, and the 3 official BRIDA work units intact
+  await db
+    .insert(schema.categories)
+    .values(INITIAL_CATEGORY)
+    .onConflictDoNothing();
+
+  await db.insert(schema.vendors).values(INITIAL_VENDOR).onConflictDoNothing();
+
+  for (const unit of INITIAL_WORK_UNITS) {
+    await db.insert(schema.workUnits).values(unit).onConflictDoNothing();
+  }
+}
+
 export async function ensureDbReady(): Promise<void> {
   if (!globalForDb.initPromise) {
     globalForDb.initPromise = seedDatabase(false).catch((err) => {
