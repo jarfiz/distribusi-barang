@@ -11,6 +11,8 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Printer,
+  LogOut,
+  UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -18,11 +20,21 @@ import {
   resetDatabaseToInitialExcelAction,
   clearAllDataForOfficialUseAction,
 } from "@/lib/actions/transactions";
+import { useSession, signOut } from "@/lib/auth-client";
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const { data: sessionData } = useSession();
+  const isLoginPage = pathname.startsWith("/login");
+
+  const handleLogout = async () => {
+    await signOut();
+    toast.success("Berhasil keluar dari sesi akun.");
+    router.push("/login");
+    router.refresh();
+  };
 
   const handleClearForOfficialUse = () => {
     if (
@@ -85,86 +97,106 @@ export function Navbar() {
           </div>
 
           {/* Action Buttons - Big & Easy to Read for 40+ Users */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/"
-              className={cn(
-                "inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors",
-                pathname === "/"
-                  ? "bg-white text-emerald-900 shadow-xs"
-                  : "bg-emerald-700/80 text-white hover:bg-emerald-700"
+          {!isLoginPage && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/"
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors",
+                  pathname === "/"
+                    ? "bg-white text-emerald-900 shadow-xs"
+                    : "bg-emerald-700/80 text-white hover:bg-emerald-700"
+                )}
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                Buku Kerja Utama (Excel)
+              </Link>
+
+              <Link
+                href="/transaksi/masuk"
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold transition-colors",
+                  pathname.startsWith("/transaksi/masuk")
+                    ? "bg-white text-emerald-900 shadow-xs"
+                    : "bg-emerald-700/80 text-white hover:bg-emerald-700"
+                )}
+              >
+                <ArrowDownToLine className="h-4 w-4" />+ Faktur Masuk Baru
+              </Link>
+
+              <Link
+                href="/transaksi/keluar"
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold transition-colors",
+                  pathname.startsWith("/transaksi/keluar")
+                    ? "bg-white text-emerald-900 shadow-xs"
+                    : "bg-emerald-700/80 text-white hover:bg-emerald-700"
+                )}
+              >
+                <ArrowUpFromLine className="h-4 w-4" />+ SPPB Keluar Baru
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700/80 px-3.5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition-colors cursor-pointer"
+                title="Cetak tabel yang sedang tampil ke printer / PDF"
+              >
+                <Printer className="h-4 w-4" />
+                Cetak
+              </button>
+
+              <a
+                href="/api/export/excel?semester=1&year=2026"
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 shadow-sm hover:bg-amber-300 transition-colors"
+              >
+                <Download className="h-4 w-4" />
+                Download Excel (.xlsx)
+              </a>
+
+              <button
+                type="button"
+                onClick={handleClearForOfficialUse}
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300/80 bg-rose-900/80 px-3 py-2.5 text-xs font-bold text-white hover:bg-rose-800 transition-colors cursor-pointer disabled:opacity-50"
+                title="Kosongkan 18 data contoh referensi untuk mulai mengisi data resmi dari nol"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Kosongkan Data (Mulai Resmi)
+              </button>
+
+              <button
+                type="button"
+                onClick={handleResetToReference}
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/60 bg-emerald-900/60 px-3 py-2.5 text-xs font-semibold text-emerald-100 hover:bg-emerald-900 transition-colors cursor-pointer disabled:opacity-50"
+                title="Tampilkan kembali 18 barang contoh referensi sesuai file Excel asli"
+              >
+                <RotateCcw
+                  className={cn("h-3.5 w-3.5", isPending && "animate-spin")}
+                />
+                Muat Contoh Excel
+              </button>
+
+              {sessionData?.user && (
+                <div className="flex items-center gap-2 pl-1 border-l border-emerald-600/80">
+                  <span className="hidden 2xl:inline-flex items-center gap-1.5 rounded-xl bg-emerald-900/70 px-3 py-2 text-xs font-bold text-emerald-100">
+                    <UserCheck className="h-3.5 w-3.5 text-amber-300" />
+                    {sessionData.user.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900/80 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-slate-950 transition-colors cursor-pointer"
+                    title="Keluar dari akun"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Keluar
+                  </button>
+                </div>
               )}
-            >
-              <FileSpreadsheet className="h-4 w-4" />
-              Buku Kerja Utama (Excel)
-            </Link>
-
-            <Link
-              href="/transaksi/masuk"
-              className={cn(
-                "inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold transition-colors",
-                pathname.startsWith("/transaksi/masuk")
-                  ? "bg-white text-emerald-900 shadow-xs"
-                  : "bg-emerald-700/80 text-white hover:bg-emerald-700"
-              )}
-            >
-              <ArrowDownToLine className="h-4 w-4" />+ Faktur Masuk Baru
-            </Link>
-
-            <Link
-              href="/transaksi/keluar"
-              className={cn(
-                "inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold transition-colors",
-                pathname.startsWith("/transaksi/keluar")
-                  ? "bg-white text-emerald-900 shadow-xs"
-                  : "bg-emerald-700/80 text-white hover:bg-emerald-700"
-              )}
-            >
-              <ArrowUpFromLine className="h-4 w-4" />+ SPPB Keluar Baru
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700/80 px-3.5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition-colors cursor-pointer"
-              title="Cetak tabel yang sedang tampil ke printer / PDF"
-            >
-              <Printer className="h-4 w-4" />
-              Cetak
-            </button>
-
-            <a
-              href="/api/export/excel?semester=1&year=2026"
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-extrabold text-slate-950 shadow-sm hover:bg-amber-300 transition-colors"
-            >
-              <Download className="h-4 w-4" />
-              Download Excel (.xlsx)
-            </a>
-
-            <button
-              type="button"
-              onClick={handleClearForOfficialUse}
-              disabled={isPending}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300/80 bg-rose-900/80 px-3 py-2.5 text-xs font-bold text-white hover:bg-rose-800 transition-colors cursor-pointer disabled:opacity-50"
-              title="Kosongkan 18 data contoh referensi untuk mulai mengisi data resmi dari nol"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Kosongkan Data (Mulai Resmi)
-            </button>
-
-            <button
-              type="button"
-              onClick={handleResetToReference}
-              disabled={isPending}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/60 bg-emerald-900/60 px-3 py-2.5 text-xs font-semibold text-emerald-100 hover:bg-emerald-900 transition-colors cursor-pointer disabled:opacity-50"
-              title="Tampilkan kembali 18 barang contoh referensi sesuai file Excel asli"
-            >
-              <RotateCcw
-                className={cn("h-3.5 w-3.5", isPending && "animate-spin")}
-              />
-              Muat Contoh Excel
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </header>

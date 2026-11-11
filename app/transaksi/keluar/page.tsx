@@ -1,10 +1,17 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { FileSpreadsheet, ArrowLeft } from "lucide-react";
+import { getServerSession } from "@/lib/auth";
 import { getFullInventoryReport } from "@/lib/services/inventory";
 import { OutgoingTransactionForm } from "@/components/transactions/outgoing-form";
 
 async function OutgoingPageContent() {
+  const session = await getServerSession();
+  if (!session?.user) {
+    redirect("/login");
+  }
+
   const report = await getFullInventoryReport(1, 2026);
 
   return (
