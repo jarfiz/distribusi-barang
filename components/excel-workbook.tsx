@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -10,13 +10,16 @@ import {
   Save,
   X,
   Download,
-  FileSpreadsheet,
   Check,
   Building2,
   Truck,
   FileText,
   Filter,
   RotateCcw,
+  ChevronDown,
+  ShieldCheck,
+  ArrowDownToLine,
+  ArrowUpFromLine,
 } from "lucide-react";
 import { toast } from "sonner";
 import type {
@@ -112,6 +115,23 @@ export function ExcelWorkbook({
     : "utama";
 
   const [activeSheet, setActiveSheet] = useState<SheetId>(validSheet);
+  const [prevInitialSheet, setPrevInitialSheet] = useState<SheetId>(validSheet);
+  if (validSheet !== prevInitialSheet) {
+    setPrevInitialSheet(validSheet);
+    setActiveSheet(validSheet);
+  }
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const customEvent = e as CustomEvent<{ sheetId?: string }>;
+      const nextId = customEvent.detail?.sheetId;
+      if (nextId && WORKBOOK_SHEETS.some((s) => s.id === nextId)) {
+        setActiveSheet(nextId as SheetId);
+      }
+    };
+    window.addEventListener("si-bmd-select-sheet", handler);
+    return () => window.removeEventListener("si-bmd-select-sheet", handler);
+  }, []);
 
   // State for Inline Row Editing / Adding in Main Table
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
@@ -382,78 +402,137 @@ export function ExcelWorkbook({
       ? report.stockSummaries
       : report.stockSummaries.filter((s) => s.itemId === selectedItemId);
 
+  const currentSheetMeta =
+    WORKBOOK_SHEETS.find((s) => s.id === activeSheet) ?? WORKBOOK_SHEETS[0];
+
   return (
-    <div className="space-y-6 xl:space-y-8">
+    <div className="space-y-6">
       {/* =====================================================================
-          BAGIAN 1: RINGKASAN SEDERHANA & JELAS (ANGKA BESAR)
+          BANNER PORTAL INSTANSI PEMERINTAH MODERN (KOP E-GOV BRIDA SUMSEL)
          ===================================================================== */}
-      <div className="no-print grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 xl:gap-6">
-        <div className="rounded-2xl border-2 border-blue-200 bg-white p-5 xl:p-6 shadow-xs">
-          <div className="text-xs xl:text-sm font-bold uppercase text-blue-800">
+      <div className="no-print rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950 text-white p-5 sm:p-6 shadow-md">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="hidden sm:flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-400">
+              <ShieldCheck className="h-8 w-8" />
+            </div>
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-2 rounded-full bg-amber-500/20 border border-amber-400/30 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-300">
+                <span>Portal E-BMD Pemerintah Provinsi Sumatera Selatan</span>
+                <span>•</span>
+                <span>
+                  Semester {report.semester === 1 ? "I" : "II"} TA{" "}
+                  {report.budgetYear}
+                </span>
+              </div>
+              <h1 className="text-lg sm:text-xl xl:text-2xl font-extrabold tracking-tight text-white">
+                {currentSheetMeta.shortTitle}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300">
+                {currentSheetMeta.desc} — Badan Riset dan Inovasi Daerah (BRIDA)
+                Provinsi Sumatera Selatan
+              </p>
+            </div>
+          </div>
+
+          {/* Quick Action & Dropdown Pilihan Lembar Kerja */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative">
+              <select
+                value={activeSheet}
+                onChange={(e) => setActiveSheet(e.target.value as SheetId)}
+                aria-label="Pilih Lembar Kerja Buku BMD"
+                className="appearance-none rounded-xl border-2 border-amber-400/60 bg-slate-800/90 pl-4 pr-10 py-2.5 text-xs sm:text-sm font-extrabold text-amber-300 hover:border-amber-400 focus:outline-none cursor-pointer"
+              >
+                {WORKBOOK_SHEETS.map((s) => (
+                  <option
+                    key={s.id}
+                    value={s.id}
+                    className="bg-slate-900 text-white font-bold"
+                  >
+                    📂 {s.shortTitle}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-amber-300" />
+            </div>
+
+            <Link
+              href="/transaksi/masuk"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-sky-500 transition-colors"
+            >
+              <ArrowDownToLine className="h-4 w-4" />+ Faktur Masuk
+            </Link>
+
+            <Link
+              href="/transaksi/keluar"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-amber-400 transition-colors"
+            >
+              <ArrowUpFromLine className="h-4 w-4" />+ SPPB Keluar
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* =====================================================================
+          BAGIAN 1: KARTU INDIKATOR KINERJA PERSEDIAAN (GAYA DASHBOARD E-GOV)
+         ===================================================================== */}
+      <div className="no-print grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="rounded-2xl border border-slate-200 border-l-4 border-l-blue-700 bg-white p-5 shadow-xs">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-blue-800">
             1. Total Nilai Barang Masuk
           </div>
           <div className="mt-2 text-2xl xl:text-3xl font-extrabold text-slate-900">
             {formatRupiah(report.metrics.totalIncomingValue)}
           </div>
-          <div className="mt-1.5 text-sm font-medium text-slate-600">
+          <div className="mt-1.5 text-xs sm:text-sm font-medium text-slate-600">
             {report.metrics.totalItemsCount} Jenis Barang (
             {formatNumber(report.metrics.totalIncomingQty)} satuan)
           </div>
         </div>
 
-        <div className="rounded-2xl border-2 border-amber-200 bg-white p-5 xl:p-6 shadow-xs">
-          <div className="text-xs xl:text-sm font-bold uppercase text-amber-800">
-            2. Pembagian ke BRIDA Sumsel
+        <div className="rounded-2xl border border-slate-200 border-l-4 border-l-amber-600 bg-white p-5 shadow-xs">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
+            2. Penyaluran BRIDA Sumsel
           </div>
           <div className="mt-2 text-2xl xl:text-3xl font-extrabold text-slate-900">
             {formatRupiah(report.metrics.bridaValue)}
           </div>
-          <div className="mt-1.5 text-sm font-medium text-slate-600">
+          <div className="mt-1.5 text-xs sm:text-sm font-medium text-slate-600">
             Kantor Induk BRIDA Provinsi Sumsel
           </div>
         </div>
 
-        <div className="rounded-2xl border-2 border-emerald-200 bg-white p-5 xl:p-6 shadow-xs">
-          <div className="text-xs xl:text-sm font-bold uppercase text-emerald-800">
-            3. Pembagian ke UPTB SSTP & KRS
+        <div className="rounded-2xl border border-slate-200 border-l-4 border-l-emerald-700 bg-white p-5 shadow-xs">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
+            3. Penyaluran UPTB SSTP & KRS
           </div>
-          <div className="mt-2 text-lg xl:text-xl font-extrabold text-slate-900">
+          <div className="mt-2 text-base xl:text-lg font-extrabold text-slate-900">
             SSTP: {formatRupiah(report.metrics.sstpValue)}
           </div>
-          <div className="text-lg xl:text-xl font-extrabold text-slate-900">
+          <div className="text-base xl:text-lg font-extrabold text-slate-900">
             KRS: {formatRupiah(report.metrics.krsValue)}
           </div>
         </div>
 
-        <div className="rounded-2xl border-2 border-slate-300 bg-white p-5 xl:p-6 shadow-xs">
-          <div className="text-xs xl:text-sm font-bold uppercase text-slate-700">
-            4. Sisa Stok Gudang Saat Ini
+        <div className="rounded-2xl border border-slate-200 border-l-4 border-l-slate-800 bg-white p-5 shadow-xs">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+            4. Sisa Stok Gudang Aktif
           </div>
           <div className="mt-2 text-2xl xl:text-3xl font-extrabold text-emerald-700">
             {formatNumber(report.metrics.totalRemainingQty)} Satuan
           </div>
-          <div className="mt-1.5 text-sm font-semibold text-slate-600">
+          <div className="mt-1.5 text-xs sm:text-sm font-semibold text-slate-600">
             Nilai Sisa: {formatRupiah(report.metrics.totalRemainingValue)}
           </div>
         </div>
       </div>
 
       {/* =====================================================================
-          BAGIAN 2: TAB SHEET GAYA MICROSOFT EXCEL (BESAR & MUDAH DIKLIK)
+          BAGIAN 2: TAB SHEET CEPAT (TERINTEGRASI DENGAN SIDEBAR KIRI)
          ===================================================================== */}
-      <div className="no-print rounded-2xl border-2 border-slate-300 bg-white p-4 xl:p-5 shadow-xs">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-          <span className="text-sm xl:text-base font-bold text-slate-800 flex items-center gap-2">
-            <FileSpreadsheet className="h-5 w-5 text-emerald-700" />
-            PILIH LEMBAR KERJA (SHEET EXCEL):
-          </span>
-          <span className="text-xs xl:text-sm font-semibold text-slate-700 bg-amber-50 border border-amber-200 px-3.5 py-1.5 rounded-xl">
-            💡 Petunjuk: Ubah data di <strong>Sheet 1 (Tabel Utama)</strong>,
-            maka Sheet 2 s/d 7 akan terisi otomatis!
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="no-print rounded-2xl border border-slate-300 bg-white p-3.5 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
           {WORKBOOK_SHEETS.map((sheet) => {
             const isActive = activeSheet === sheet.id;
             return (
@@ -461,22 +540,13 @@ export function ExcelWorkbook({
                 key={sheet.id}
                 type="button"
                 onClick={() => setActiveSheet(sheet.id)}
-                className={`flex flex-col items-start rounded-xl px-4 py-3 text-left transition-all cursor-pointer border-2 ${
+                className={`rounded-xl px-3.5 py-2 text-xs sm:text-sm font-extrabold transition-all cursor-pointer border ${
                   isActive
-                    ? "border-emerald-700 bg-emerald-700 text-white shadow-sm"
-                    : "border-slate-200 bg-slate-50 text-slate-800 hover:border-emerald-400 hover:bg-emerald-50/50"
+                    ? "border-slate-900 bg-slate-900 text-amber-400 shadow-xs"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-400 hover:bg-slate-100"
                 }`}
               >
-                <span className="text-sm xl:text-base font-extrabold leading-tight">
-                  {sheet.shortTitle}
-                </span>
-                <span
-                  className={`mt-1 text-xs xl:text-sm ${
-                    isActive ? "text-emerald-100" : "text-slate-500"
-                  }`}
-                >
-                  {sheet.desc}
-                </span>
+                {sheet.shortTitle}
               </button>
             );
           })}
