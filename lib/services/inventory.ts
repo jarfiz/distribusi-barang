@@ -157,6 +157,8 @@ export interface FullInventoryReport {
   master: {
     vendors: (typeof vendors.$inferSelect)[];
     workUnits: (typeof workUnits.$inferSelect)[];
+    receipts: (typeof incomingReceipts.$inferSelect)[];
+    shipments: (typeof outgoingShipments.$inferSelect)[];
   };
 }
 
@@ -630,6 +632,9 @@ export async function getFullInventoryReport(
     master: {
       vendors: allVendors,
       workUnits: allUnits,
+      receipts: allReceipts,
+      shipments: allShipments,
     },
   };
 }
+
