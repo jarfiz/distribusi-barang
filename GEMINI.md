@@ -2,268 +2,190 @@
 
 > **Target Instansi**: Badan Riset dan Inovasi Daerah (BRIDA) Provinsi Sumatera Selatan  
 > **Kategori Aset**: Barang Milik Daerah (BMD) — Persediaan Barang Habis Pakai (Komponen ALE)  
-> **Tujuan Utama**: Menggantikan rekapitulasi manual 7 sheet Excel menjadi sistem **"2 Input Transaksi, 6 Laporan & Export Otomatis"**.
+> **Tujuan Utama**: Menggantikan rekapitulasi manual workbook Excel (`1. BUKU TERIMA DAN KELUAR ALE SMT I.xls`) menjadi sistem **"2 Input Transaksi, 6 Laporan & Export Otomatis"**.
 
 ---
 
 ## 🎯 Background & The Core Automation Problem
 
-Saat ini, staf pengurus barang mencatat mutasi barang pada satu file workbook Excel yang terdiri dari 7 sheet:
+Saat ini, staf pengurus barang mencatat mutasi barang pada satu file workbook Excel (`1. BUKU TERIMA DAN KELUAR ALE SMT I.xls`) yang terdiri dari 6–7 sheet laporan:
 1. `Terima` (Buku Penerimaan Barang dari Penyedia/Rekanan)
-2. `Pengeluaran 1` (Buku Pengeluaran Barang ke Unit/Bidang Kerja)
-3. `Pembagian Brg TW 1` (Rekapitulasi Penyaluran per Triwulan ke Unit BRIDA, UPTB SSTP, UPTB KRS)
+2. `Pembagian Brg TW 1` (Rekapitulasi Penyaluran per Triwulan/Semester ke Unit BRIDA Provinsi Sumsel, UPTB SSTP Sumsel, UPTB KRS Sumsel)
+3. `Pengeluaran 1` & `Pengeluaran 3` (Buku Pengeluaran Barang ke masing-masing Unit/Bidang Kerja)
 4. `Kartu Brg` (Kartu Kendali Fisik Stok per Item)
 5. `Kartu Sedia Brg` (Kartu Kendali Nilai Rupiah & Stok per Item)
-6. `Bk Brg Pk Hbs` (Buku Barang Pakai Habis)
-7. `Rekap Sisa` (Perhitungan Stok Akhir & Nilai Aset Tersisa)
+6. `Bk Brg Pk Hbs` (Buku Barang Pakai Habis — Gabungan Penerimaan & Pengeluaran)
 
 ### Masalah:
-Staf harus mengetik ulang nama barang, kuantitas, harga, dan nomor surat ke dalam 5–6 sheet berbeda setiap kali ada barang masuk atau keluar. Hal ini rawan salah hitung, rawan selisih sisa stok fisik vs rupiah, dan memakan waktu berjam-jam.
+Staf harus mengetik ulang nama barang, kuantitas, harga, dan nomor surat ke dalam 6 sheet berbeda setiap kali ada barang masuk atau keluar. Hal ini rawan salah hitung, rawan selisih sisa stok fisik vs rupiah, dan memakan waktu berjam-jam.
 
 ### Solusi Otomatisasi:
 Staf **HANYA** perlu menginput pada **2 Pintu Transaksi**:
-1. **Form Transaksi Masuk**: Nomor Faktur, Tanggal, Rekanan, BAST, daftar barang, kuantitas, harga satuan.
-2. **Form Transaksi Keluar**: Tanggal, Nomor SPPB, Unit Penerima (BRIDA / UPTB SSTP / UPTB KRS), daftar barang, kuantitas keluar.
+1. **Form Transaksi Masuk**: Nomor Faktur, Tanggal, Rekanan, BAST, Surat Pesanan (SP), daftar barang, kuantitas, harga satuan.
+2. **Form Transaksi Keluar**: Tanggal, Nomor SPPB, Unit Penerima (BRIDA / UPTB SSTP / UPTB KRS), Tanggal Penyerahan, daftar barang, kuantitas keluar.
 
-**Seluruh 6 laporan lainnya, kartu barang, kartu persediaan, serta rekapitulasi triwulan dihitung dan disusun secara otomatis oleh sistem secara real-time, lengkap dengan fitur Ekspor Excel yang formatnya 100% identik dengan format buku kedinasan.**
+**Seluruh 6 laporan kedinasan, kartu barang, kartu persediaan, serta rekapitulasi penyaluran triwulan dihitung dan disusun secara otomatis oleh sistem secara real-time, lengkap dengan fitur Ekspor Excel (`.xlsx`) yang formatnya 100% identik dengan buku kedinasan BRIDA Provinsi Sumatera Selatan.**
 
 ---
 
-## 🛠️ Tech Stack & Requirements
+## 🛠️ Tech Stack & Requirements (CORE)
 
-- **Framework**: [Next.js](https://nextjs.org/) 15/16 (App Router, TypeScript)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/) v4 + [shadcn/ui](https://ui.shadcn.com/)
+- **Framework**: [Next.js](https://nextjs.org/) 16 (App Router, TypeScript, Cache Components)
+- **Package Manager**: `pnpm`
+- **Database & ORM**: **PostgreSQL** (Neon PostgreSQL via `.env` `DATABASE_URL`, dengan fallback lokal PGlite untuk development) + **Drizzle ORM** (`drizzle-orm`, `drizzle-kit`, `postgres`)
+- **Styling**: [Tailwind CSS](https://tailwindcss.com/) v4
 - **Icons**: [Lucide React](https://lucide.dev/)
-- **Database & ORM**: SQLite (via `better-sqlite3` atau Prisma / Drizzle) — ringan, mandiri, tanpa konfigurasi cloud rumit, mudah dijalankan lokal saat magang.
 - **Form & Validation**: React Hook Form + Zod
-- **Excel Engine**: [ExcelJS](https://github.com/exceljs/exceljs) (Wajib untuk generate multi-sheet workbook dengan border, font, header bertingkat, dan cell merge persis format kedinasan).
+- **Excel Engine**: [ExcelJS](https://github.com/exceljs/exceljs) (Generate multi-sheet workbook dengan border, font, header bertingkat, dan cell merge persis format kedinasan)
 - **Toast Notifications**: Sonner
+- **Version Control**: Git dengan **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, dll.) pada setiap perubahan.
 
 ---
 
-## 🗄️ Database Schema Design
+## 🗄️ Database Schema Design (Drizzle ORM + PostgreSQL)
 
-```prisma
-// Contoh schema Prisma / relational SQLite
+```typescript
+// db/schema.ts (Drizzle ORM pg-core)
+import { pgTable, text, integer, doublePrecision, timestamp } from "drizzle-orm/pg-core";
 
-model Category {
-  id          String   @id @default(cuid())
-  code        String   @unique // e.g. "ALE"
-  name        String   // "Komponen Alat Listrik dan Elektronik"
-  items       Item[]
-}
+export const categories = pgTable("categories", {
+  id: text("id").primaryKey(),
+  code: text("code").notNull().unique(), // e.g. "ALE"
+  name: text("name").notNull(),          // "Komponen Alat Listrik dan Elektronik"
+});
 
-model Item {
-  id              String          @id @default(cuid())
-  categoryId      String
-  category        Category        @relation(fields: [categoryId], references: [id])
-  name            String          // e.g. "Box Panel 40 x 60", "Kabel NYM 3 x 4"
-  specification   String?         // Merk / Spesifikasi: e.g. "Fort", "Supreme"
-  unit            String          // Satuan: "Buah", "Meter", "Rol", "Btg", "Set"
-  minimumStock    Int             @default(0)
-  
-  incomingItems   IncomingItem[]
-  outgoingItems   OutgoingItem[]
-  
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-}
+export const items = pgTable("items", {
+  id: text("id").primaryKey(),
+  categoryId: text("category_id").notNull().references(() => categories.id),
+  name: text("name").notNull(),          // e.g. "Box Panel 40 x 60"
+  specification: text("specification"),  // Merk / Ukuran: e.g. "Fort", "Schneider", "Supreme"
+  manufactureYear: integer("manufacture_year").default(2026).notNull(),
+  unit: text("unit").notNull(),          // Satuan: "Buah", "Meter", "Set", "Btg", "Bks", "Kotak"
+  defaultPrice: doublePrecision("default_price").default(0).notNull(),
+  minimumStock: integer("minimum_stock").default(2).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
 
-model Vendor {
-  id              String          @id @default(cuid())
-  name            String          // e.g. "CV. Sativa Jaya"
-  address         String?
-  phone           String?
-  incomingReceipts IncomingReceipt[]
-}
+export const vendors = pgTable("vendors", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),          // e.g. "CV. Sativa Jaya"
+  address: text("address"),
+  phone: text("phone"),
+});
 
-model WorkUnit {
-  id              String          @id @default(cuid())
-  name            String          // e.g. "BRIDA Provinsi Sumsel", "UPTB SSTP", "UPTB KRS"
-  alias           String          // "BRIDA", "SSTP", "KRS"
-  outgoingShipments OutgoingShipment[]
-}
+export const workUnits = pgTable("work_units", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),          // "BRIDA Provinsi Sumsel", "UPTB SSTP Sumsel", "UPTB KRS Sumsel"
+  fullName: text("full_name").notNull(), // Nama lengkap di Buku Pengeluaran
+  alias: text("alias").notNull().unique(), // "BRIDA", "SSTP", "KRS"
+});
 
-model IncomingReceipt {
-  id              String          @id @default(cuid())
-  receiptDate     DateTime        // Tanggal Penerimaan
-  vendorId        String
-  vendor          Vendor          @relation(fields: [vendorId], references: [id])
-  invoiceNo       String          // Nomor Faktur
-  invoiceDate     DateTime        // Tanggal Faktur
-  bastNo          String          // Nomor BAST Penerimaan
-  bastDate        DateTime        // Tanggal BAST
-  orderNo         String?         // Nomor SP / Surat Pesanan
-  orderDate       DateTime?       // Tanggal SP
-  semester        Int             @default(1) // 1 atau 2
-  budgetYear      Int             @default(2026) // Tahun Anggaran
-  notes           String?
-  items           IncomingItem[]
-  
-  createdAt       DateTime        @default(now())
-}
+export const incomingReceipts = pgTable("incoming_receipts", {
+  id: text("id").primaryKey(),
+  receiptDate: timestamp("receipt_date").notNull(),
+  vendorId: text("vendor_id").notNull().references(() => vendors.id),
+  invoiceNo: text("invoice_no").notNull(),       // e.g. "08/SJ/III/2026"
+  invoiceDate: timestamp("invoice_date").notNull(),
+  bastNo: text("bast_no").notNull(),             // e.g. "61/BA/STP/BRIDA/2026"
+  bastDate: timestamp("bast_date").notNull(),
+  orderNo: text("order_no"),                     // e.g. "59/PES/BRIDA/2026"
+  orderDate: timestamp("order_date"),
+  semester: integer("semester").default(1).notNull(),
+  budgetYear: integer("budget_year").default(2026).notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
 
-model IncomingItem {
-  id              String          @id @default(cuid())
-  receiptId       String
-  receipt         IncomingReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
-  itemId          String
-  item            Item            @relation(fields: [itemId], references: [id])
-  quantity        Int
-  unitPrice       Float           // Harga Satuan (Rp)
-  totalPrice      Float           // quantity * unitPrice
-}
+export const incomingItems = pgTable("incoming_items", {
+  id: text("id").primaryKey(),
+  receiptId: text("receipt_id").notNull().references(() => incomingReceipts.id, { onDelete: "cascade" }),
+  itemId: text("item_id").notNull().references(() => items.id),
+  quantity: integer("quantity").notNull(),
+  unitPrice: doublePrecision("unit_price").notNull(),
+  totalPrice: doublePrecision("total_price").notNull(),
+});
 
-model OutgoingShipment {
-  id              String          @id @default(cuid())
-  shipmentDate    DateTime        // Tanggal Pengeluaran
-  sppbNo          String          // Nomor Surat Perintah Penyaluran Barang (SPPB)
-  sppbDate        DateTime
-  workUnitId      String
-  workUnit        WorkUnit        @relation(fields: [workUnitId], references: [id])
-  deliveryDate    DateTime        // Tanggal Penyerahan
-  quarter         Int             @default(1) // Triwulan (1, 2, 3, 4)
-  semester        Int             @default(1)
-  budgetYear      Int             @default(2026)
-  recipientName   String?         // Nama Penerima
-  notes           String?
-  items           OutgoingItem[]
-  
-  createdAt       DateTime        @default(now())
-}
+export const outgoingShipments = pgTable("outgoing_shipments", {
+  id: text("id").primaryKey(),
+  shipmentDate: timestamp("shipment_date").notNull(),
+  sppbNo: text("sppb_no").notNull(),             // e.g. "000.2.3.1/01/SPPB/BRIDA.I.3/2026"
+  sppbDate: timestamp("sppb_date").notNull(),
+  workUnitId: text("work_unit_id").notNull().references(() => workUnits.id),
+  deliveryDate: timestamp("delivery_date").notNull(),
+  quarter: integer("quarter").default(1).notNull(),
+  semester: integer("semester").default(1).notNull(),
+  budgetYear: integer("budget_year").default(2026).notNull(),
+  recipientName: text("recipient_name"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
 
-model OutgoingItem {
-  id              String          @id @default(cuid())
-  shipmentId      String
-  shipment        OutgoingShipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-  itemId          String
-  item            Item            @relation(fields: [itemId], references: [id])
-  quantity        Int
-  unitPrice       Float           // Mengacu pada harga beli transaksi masuk
-  totalPrice      Float           // quantity * unitPrice
-}
+export const outgoingItems = pgTable("outgoing_items", {
+  id: text("id").primaryKey(),
+  shipmentId: text("shipment_id").notNull().references(() => outgoingShipments.id, { onDelete: "cascade" }),
+  itemId: text("item_id").notNull().references(() => items.id),
+  quantity: integer("quantity").notNull(),
+  unitPrice: doublePrecision("unit_price").notNull(),
+  totalPrice: doublePrecision("total_price").notNull(),
+});
 ```
+
+---
+
+## 🗃️ Initial Seed Data (100% Sesuai `1. BUKU TERIMA DAN KELUAR ALE SMT I.xls`)
+
+### Unit Kerja Penerima:
+1. **BRIDA Provinsi Sumsel** (`BRIDA`) — Total Penyaluran Awal: **Rp 6.776.000**
+2. **UPTB SSTP Sumsel** (`SSTP` - *UPTB Sriwijaya Science Techno Park Sumsel*) — Total Penyaluran Awal: **Rp 290.000**
+3. **UPTB KRS Sumsel** (`KRS` - *UPTB Kebun Raya Sriwijaya Sumsel*) — Total Penyaluran Awal: **Rp 450.000**
+
+### Rekanan / Vendor & Dokumen Penerimaan:
+- **Penyedia**: `CV. Sativa Jaya` (Palembang)
+- **Tanggal Terima**: `12-03-2026`
+- **No. & Tgl Faktur**: `08/SJ/III/2026` (`12-03-2026`)
+- **No. & Tgl BAST**: `61/BA/STP/BRIDA/2026` (`12-03-2026`)
+- **No. & Tgl Surat Pesanan (SP)**: `59/PES/BRIDA/2026` (`10-03-2026`)
+
+### 18 Daftar Barang Riil Komponen ALE (Total Rp 7.516.000):
+
+| No | Nama Barang | Merek / Ukuran | Satuan | Masuk | Harga Satuan (Rp) | Jumlah Harga (Rp) | Distribusi (BRIDA / SSTP / KRS) |
+|---:|---|---|---|---:|---:|---:|---|
+| 1 | Box Panel 40 x 60 | Fort | Buah | 1 | 587.500 | 587.500 | 1 / 0 / 0 |
+| 2 | Pilot Lamp | Fort | Buah | 3 | 12.000 | 36.000 | 3 / 0 / 0 |
+| 3 | MCB 32 ABP | Schneider | Buah | 3 | 530.000 | 1.590.000 | 3 / 0 / 0 |
+| 4 | MCCB 40 ABP | Schneider | Buah | 1 | 705.000 | 705.000 | 1 / 0 / 0 |
+| 5 | Pase (1 Phass) | Supreme | Meter | 3 | 25.000 | 75.000 | 3 / 0 / 0 |
+| 6 | MCCB 20 A 1P | Schneider | Buah | 1 | 105.000 | 105.000 | 1 / 0 / 0 |
+| 7 | Kaki Arde steker 2 kaki | Broco | Set | 1 | 120.000 | 120.000 | 1 / 0 / 0 |
+| 8 | NYAF 1,5 mm | Supreme | Meter | 10 | 7.000 | 70.000 | 10 / 0 / 0 |
+| 9 | NYAF 6 mm | Supreme | Meter | 5 | 30.000 | 150.000 | 5 / 0 / 0 |
+| 10 | Rel MCB rel aluminium / besi | Kostum | Btg | 1 | 30.000 | 30.000 | 1 / 0 / 0 |
+| 11 | Sekur 1,5 mm | Mollar | Bks | 1 | 60.000 | 60.000 | 1 / 0 / 0 |
+| 12 | Sekur 6 mm | Mollar | Bks | 25 | 2.500 | 62.500 | 25 / 0 / 0 |
+| 13 | Tap 2 baut | Mollar | Buah | 18 | 25.000 | 450.000 | 18 / 0 / 0 |
+| 14 | Sekur 35 mm A/CU | Mollar | Buah | 16 | 55.000 | 880.000 | 16 / 0 / 0 |
+| 15 | Bola Lampu LED 12 watt | Ecova | Buah | 25 | 25.000 | 625.000 | 13 / 5 / 7 |
+| 16 | Bola Lampu LED 36 watt | Ecova | Buah | 20 | 55.000 | 1.100.000 | 12 / 3 / 5 |
+| 17 | Baterai Akaline AAA | Alkaline ABC | Kotak | 1 | 380.000 | 380.000 | 1 / 0 / 0 |
+| 18 | Baterai Akaline AA | Alkaline ABC | Kotak | 1 | 490.000 | 490.000 | 1 / 0 / 0 |
 
 ---
 
 ## 📋 Fitur Utama & Kebutuhan Antarmuka (UI/UX)
 
-### 1. Dashboard Utama (Ringkasan Real-Time)
-- **Kartu Metrik**:
-  - Total Item Masuk (Kuantitas & Total Nilai Belanja Rp)
-  - Total Item Tersalurkan (Kuantitas & Total Nilai Penyaluran Rp)
-  - Total Sisa Stok Tersedia (Fisik)
-  - Total Nilai Aset Persediaan Aktif (Rp)
-- **Peringatan Stok Rendah (Stock Alert)**: Daftar item dengan sisa stok $\le 2$ satuan.
-- **Filter Global**: Semester (Semester I / Semester II) dan Tahun Anggaran (e.g. 2026).
-
-### 2. Modul Transaksi (Dua Pintu Input)
-- **Form Barang Masuk (`/transaksi/masuk`)**:
-  - Input Header: Tanggal Terima, Vendor (autocomplete / tambah cepat), No. Faktur & Tgl, No. BAST & Tgl.
-  - Dynamic Table Rows: Tambah barang, pilih item dari master barang (atau ketik item baru jika belum ada), masukkan Qty dan Harga Satuan.
-  - Subtotal & Total langsung dihitung otomatis di layar.
-- **Form Barang Keluar (`/transaksi/keluar`)**:
-  - Input Header: Tanggal Keluar, No. SPPB & Tgl, Unit Penerima (BRIDA, UPTB SSTP, UPTB KRS), Tanggal Penyerahan.
-  - Dynamic Table Rows: Pilih barang. **Validasi Kritis**: Sistem harus menampilkan sisa stok saat ini dan memblokir input jika `Qty Keluar > Sisa Stok`.
-  - Harga satuan otomatis ditarik dari harga persediaan barang terkait.
-
-### 3. Modul Laporan Otomatis (Mirroring Buku Kedinasan Excel)
-Tersedia tab untuk masing-masing laporan dengan preview tabel lengkap kop dinas dan format kolom dinas:
-1. **Buku Penerimaan**: Kolom No, Tgl, Dari/Vendor, Dokumen Faktur (No/Tgl), Nama Barang, Qty, Satuan, Harga, Total Nilai, BAST (No/Tgl), Keterangan.
-2. **Buku Pengeluaran**: Kolom No, Tgl, No SPPB, Nama Barang, Qty, Satuan, Harga, Total Nilai, Diberikan Kepada (Unit Kerja), Tgl Penyerahan.
-3. **Buku Pembagian Barang (Penyaluran Triwulan)**:
-   - Kolom Diterima (Qty, Harga, Total).
-   - Kolom Penyaluran dibagi per unit: `BRIDA Prov. Sumsel`, `UPTB SSTP`, `UPTB KRS`.
-   - Kolom Sisa (Sisa Qty & Sisa Nilai Rp).
-4. **Kartu Barang (Mutasi Fisik)**:
-   - Dropdown untuk memilih nama barang.
-   - Tabel riwayat: Tanggal, Dokumen, Uraian (Penerimaan / Pengeluaran), Masuk, Keluar, Sisa Fisik.
-5. **Kartu Persediaan Barang (Mutasi Nilai & Rupiah)**:
-   - Dropdown nama barang.
-   - Kolom mutasi bertingkat: Masuk (Qty, Harga, Total), Keluar (Qty, Harga, Total), Sisa (Qty, Harga, Total).
-6. **Buku Barang Pakai Habis**:
-   - Format gabungan buku penerimaan dan pengeluaran berdampingan.
-
-### 4. Ekspor Excel 1-Klik (`/api/export-excel`)
-- Tombol **"Unduh Laporan Lengkap (.xlsx)"** yang menghasilkan satu file Excel berisi 6 sheet sekaligus (`Terima`, `Pengeluaran`, `Pembagian TW`, `Kartu Barang`, `Kartu Persediaan`, `Bk Pakai Habis`).
-- Styling file hasil ekspor harus menggunakan pustaka `exceljs`:
-  - Header dinas teks kapital tebal.
-  - Header kolom dengan fill warna abu-abu tipis / border tipis (`thin black`).
-  - Merge cell pada header bertingkat.
-  - Format angka nominal uang berformat mata uang akuntansi (`"Rp "#,##0;("Rp "#,##0);"-"`).
-
----
-
-## 🗃️ Initial Seed Data (Langsung Diambil dari Dokumen Excel)
-
-Saat database diinisialisasi (`pnpm db:seed`), masukkan data riil ini agar aplikasi langsung memiliki data siap pakai:
-
-### Unit Kerja Penerima:
-1. BRIDA Provinsi Sumatera Selatan
-2. UPTB SSTP (Sumsel Science Techno Park)
-3. UPTB KRS (Kawasan Riset Strategis / Kebun Raya Sriwijaya)
-
-### Rekanan / Vendor:
-1. **CV. Sativa Jaya** (Palembang)
-
-### Daftar Barang Awal (Komponen Alat Listrik dan Elektronik):
-1. **Box Panel 40 x 60** | Merk: Fort | Satuan: Buah | Harga Beli: Rp 497.000
-2. **Baut Dynabolt 10 x 77** | Satuan: Buah | Harga Beli: Rp 3.000
-3. **Kabel NYM 3 x 4** | Merk: Supreme | Satuan: Meter | Harga Beli: Rp 32.500
-4. **Kabel NYY 4 x 6** | Merk: Supreme | Satuan: Meter | Harga Beli: Rp 78.000
-5. **MCB 1P 10A** | Merk: Schneider | Satuan: Buah | Harga Beli: Rp 85.000
-6. **MCB 1P 16A** | Merk: Schneider | Satuan: Buah | Harga Beli: Rp 85.000
-7. **MCB 1P 20A** | Merk: Schneider | Satuan: Buah | Harga Beli: Rp 95.000
-8. **MCB 3P 32A** | Merk: Schneider | Satuan: Buah | Harga Beli: Rp 265.000
-9. **Lampu LED Bulbs 14 Watt** | Merk: Philips | Satuan: Buah | Harga Beli: Rp 48.000
-10. **Lampu LED Bulbs 19 Watt** | Merk: Philips | Satuan: Buah | Harga Beli: Rp 65.000
-11. **Pipa Conduit 20mm** | Satuan: Btg | Harga Beli: Rp 18.000
-12. **Isolasi Listrik** | Merk: Unibel | Satuan: Rol | Harga Beli: Rp 12.000
-13. **Stop Kontak 2 Lubang Outbow** | Merk: Broco | Satuan: Buah | Harga Beli: Rp 32.000
-
----
-
-## 🚀 Execution Steps for the Agent (Prompt Roadmap)
-
-### Tahap 1: Setup Proyek & Database
-- Inisialisasi Next.js 15 (App Router, Tailwind CSS, Lucide React, Shadcn).
-- Konfigurasi ORM SQLite (Prisma / Drizzle) dengan schema di atas.
-- Buat file `seed.ts` berisi data master unit, vendor, dan 13 item barang riil dari Excel di atas.
-- Jalankan migrasi dan seeding database.
-
-### Tahap 2: Backend Logic & Stock Calculation Engine
-- Buat fungsi query terpusat (Server Action / Services) untuk kalkulasi stok:
-  - `getItemStockSummary(itemId, semester, year)`: Menghitung total masuk, total keluar, dan sisa stok fisik.
-  - `getQuarterlyDistribution(quarter, year)`: Menghitung rekapitulasi penyaluran ke 3 unit kerja (BRIDA, SSTP, KRS) dan sisa barangnya.
-  - `getItemCardHistory(itemId)`: Menghitung mutasi baris demi baris secara kronologis.
-
-### Tahap 3: Form Transaksi Masuk & Keluar
-- Bangun halaman `/transaksi/masuk` dengan validasi Zod dan dynamic rows (tambah/hapus baris barang).
-- Bangun halaman `/transaksi/keluar` dengan proteksi kuantitas (tidak boleh input melebihi sisa stok).
-- Tambahkan notifikasi toast menggunakan `sonner` ketika data berhasil disimpan.
-
-### Tahap 4: Halaman Laporan & Spreadsheet View
-- Bangun halaman `/laporan` dengan tab navigation:
-  - Tab 1: Penerimaan Barang
-  - Tab 2: Pengeluaran Barang
-  - Tab 3: Penyaluran Triwulan (BRIDA, SSTP, KRS)
-  - Tab 4: Kartu Barang (dengan selector item)
-  - Tab 5: Kartu Persediaan (dengan selector item & kolom rupiah bertingkat)
-  - Tab 6: Buku Barang Pakai Habis
-- Terapkan styling tabel spreadsheet dinas (font rapi, sticky header, border tabel yang jelas, baris selang-seling).
-
-### Tahap 5: Multi-Sheet Excel Exporter Engine
-- Buat Route Handler `/api/export/excel`:
-  - Menggunakan library `exceljs`.
-  - Format header dinas:
-    * Pemerintah Provinsi Sumatera Selatan
-    * Badan Riset dan Inovasi Daerah (BRIDA)
-    * Buku Penerimaan / Pengeluaran / Penyaluran Komponen ALE
-  - Buat 6 sheet dalam 1 workbook file: `Terima`, `Pengeluaran`, `Penyaluran TW`, `Kartu Barang`, `Kartu Persediaan`, `Barang Pakai Habis`.
-  - Auto-fit width kolom dan formatting currency `Rp #,##0`.
-
-### Tahap 6: Verification & Testing
-- Lakukan pengetesan input transaksi barang masuk untuk 1 faktur CV. Sativa Jaya.
-- Lakukan pengetesan transaksi pengeluaran ke UPTB SSTP dan BRIDA.
-- Verifikasi apakah sisa stok di Dashboard, Kartu Barang, dan Buku Pakai Habis sinkron 100%.
-- Coba unduh file Excel hasil export dan pastikan dapat dibuka sempurna tanpa file corrupt.
+1. **Dashboard Utama (`/`)**:
+   - Metrik real-time (Total Penerimaan, Total Penyaluran, Sisa Stok Fisik, Nilai Persediaan Aktif).
+   - Ringkasan alokasi nilai penyaluran per Unit Kerja (`BRIDA Provinsi Sumsel`, `UPTB SSTP Sumsel`, `UPTB KRS Sumsel`).
+   - Peringatan stok rendah ($\le 2$ satuan) & tombol tambah stok / transaksi cepat.
+   - Filter global Semester & Tahun Anggaran.
+2. **Form Transaksi Masuk (`/transaksi/masuk`)**:
+   - Input Faktur, BAST, Surat Pesanan (SP), Rekanan (pilih atau tambah vendor baru).
+   - Dynamic rows barang masuk (pilih master barang atau tambah barang baru langsung di tabel).
+3. **Form Transaksi Keluar (`/transaksi/keluar`)**:
+   - Input SPPB, Tanggal Keluar, Tanggal Penyerahan, dan Unit Kerja Penerima.
+   - Proteksi stok ketat: menampilkan stok tersedia saat ini dan memblokir pengeluaran melebihi sisa stok.
+4. **Halaman Laporan Kedinasan (`/laporan`)**:
+   - 6 Tab interaktif sesuai buku kedinasan (`Buku Penerimaan`, `Buku Pengeluaran`, `Penyaluran Triwulan`, `Kartu Barang`, `Kartu Persediaan`, `Buku Barang Pakai Habis`).
+5. **Ekspor Excel 1-Klik (`/api/export/excel`)**:
+   - Menghasilkan file `.xlsx` 6 sheet sekaligus menggunakan `exceljs` dengan kop dinas, merge header bertingkat, border tabel tipis, dan format mata uang Rupiah.
