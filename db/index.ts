@@ -32,6 +32,7 @@ function createDbInstance(): DrizzleDb {
     const client = postgres(process.env.DATABASE_URL!.trim(), {
       prepare: false,
       max: 10,
+      onnotice: () => {},
     });
     return drizzlePostgres(client, { schema });
   }
@@ -130,6 +131,19 @@ CREATE TABLE IF NOT EXISTS outgoing_items (
 `;
 
 export async function seedDatabase(forceReset = false): Promise<void> {
+  if (!forceReset) {
+    try {
+      const existing = await db
+        .select({ value: count() })
+        .from(schema.categories);
+      if ((existing[0]?.value ?? 0) > 0) {
+        return;
+      }
+    } catch {
+      // Table does not exist yet; proceed to bootstrap DDL below
+    }
+  }
+
   // Run statements sequentially for compatibility with both postgres-js and pglite
   const statements = BOOTSTRAP_SQL.split(";")
     .map((s) => s.trim())

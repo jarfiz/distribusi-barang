@@ -298,8 +298,8 @@ export async function getFullInventoryReport(
       }
     }
 
-    const outgoingQty = qtyBrida + qtySstp + qtyKrs;
-    const outgoingValue = valBrida + valSstp + valKrs;
+    const outgoingQty = itemOut.reduce((acc, r) => acc + r.quantity, 0);
+    const outgoingValue = itemOut.reduce((acc, r) => acc + r.totalPrice, 0);
     const remainingQty = incomingQty - outgoingQty;
     const remainingValue = incomingValue - outgoingValue;
 
