@@ -332,56 +332,56 @@ export function ExcelWorkbook({
       : report.stockSummaries.filter((s) => s.itemId === selectedItemId);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 xl:space-y-8">
       {/* =====================================================================
           BAGIAN 1: RINGKASAN SEDERHANA & JELAS (ANGKA BESAR)
          ===================================================================== */}
-      <div className="no-print grid grid-cols-1 md:grid-cols-4 gap-3">
-        <div className="rounded-xl border-2 border-blue-200 bg-white p-4 shadow-xs">
-          <div className="text-xs font-bold uppercase text-blue-800">
+      <div className="no-print grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 xl:gap-6">
+        <div className="rounded-2xl border-2 border-blue-200 bg-white p-5 xl:p-6 shadow-xs">
+          <div className="text-xs xl:text-sm font-bold uppercase text-blue-800">
             1. Total Nilai Barang Masuk
           </div>
-          <div className="mt-1 text-2xl font-extrabold text-slate-900">
+          <div className="mt-2 text-2xl xl:text-3xl font-extrabold text-slate-900">
             {formatRupiah(report.metrics.totalIncomingValue)}
           </div>
-          <div className="mt-1 text-sm font-medium text-slate-600">
+          <div className="mt-1.5 text-sm font-medium text-slate-600">
             {report.metrics.totalItemsCount} Jenis Barang (
             {formatNumber(report.metrics.totalIncomingQty)} satuan)
           </div>
         </div>
 
-        <div className="rounded-xl border-2 border-amber-200 bg-white p-4 shadow-xs">
-          <div className="text-xs font-bold uppercase text-amber-800">
+        <div className="rounded-2xl border-2 border-amber-200 bg-white p-5 xl:p-6 shadow-xs">
+          <div className="text-xs xl:text-sm font-bold uppercase text-amber-800">
             2. Pembagian ke BRIDA Sumsel
           </div>
-          <div className="mt-1 text-2xl font-extrabold text-slate-900">
+          <div className="mt-2 text-2xl xl:text-3xl font-extrabold text-slate-900">
             {formatRupiah(report.metrics.bridaValue)}
           </div>
-          <div className="mt-1 text-sm font-medium text-slate-600">
+          <div className="mt-1.5 text-sm font-medium text-slate-600">
             Kantor Induk BRIDA Provinsi Sumsel
           </div>
         </div>
 
-        <div className="rounded-xl border-2 border-emerald-200 bg-white p-4 shadow-xs">
-          <div className="text-xs font-bold uppercase text-emerald-800">
+        <div className="rounded-2xl border-2 border-emerald-200 bg-white p-5 xl:p-6 shadow-xs">
+          <div className="text-xs xl:text-sm font-bold uppercase text-emerald-800">
             3. Pembagian ke UPTB SSTP & KRS
           </div>
-          <div className="mt-1 text-lg font-extrabold text-slate-900">
+          <div className="mt-2 text-lg xl:text-xl font-extrabold text-slate-900">
             SSTP: {formatRupiah(report.metrics.sstpValue)}
           </div>
-          <div className="text-lg font-extrabold text-slate-900">
+          <div className="text-lg xl:text-xl font-extrabold text-slate-900">
             KRS: {formatRupiah(report.metrics.krsValue)}
           </div>
         </div>
 
-        <div className="rounded-xl border-2 border-slate-300 bg-white p-4 shadow-xs">
-          <div className="text-xs font-bold uppercase text-slate-700">
+        <div className="rounded-2xl border-2 border-slate-300 bg-white p-5 xl:p-6 shadow-xs">
+          <div className="text-xs xl:text-sm font-bold uppercase text-slate-700">
             4. Sisa Stok Gudang Saat Ini
           </div>
-          <div className="mt-1 text-2xl font-extrabold text-emerald-700">
+          <div className="mt-2 text-2xl xl:text-3xl font-extrabold text-emerald-700">
             {formatNumber(report.metrics.totalRemainingQty)} Satuan
           </div>
-          <div className="mt-1 text-sm font-semibold text-slate-600">
+          <div className="mt-1.5 text-sm font-semibold text-slate-600">
             Nilai Sisa: {formatRupiah(report.metrics.totalRemainingValue)}
           </div>
         </div>
@@ -390,19 +390,19 @@ export function ExcelWorkbook({
       {/* =====================================================================
           BAGIAN 2: TAB SHEET GAYA MICROSOFT EXCEL (BESAR & MUDAH DIKLIK)
          ===================================================================== */}
-      <div className="no-print rounded-2xl border-2 border-slate-300 bg-white p-3 shadow-xs">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-          <span className="text-sm font-bold text-slate-800 flex items-center gap-2">
+      <div className="no-print rounded-2xl border-2 border-slate-300 bg-white p-4 xl:p-5 shadow-xs">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+          <span className="text-sm xl:text-base font-bold text-slate-800 flex items-center gap-2">
             <FileSpreadsheet className="h-5 w-5 text-emerald-700" />
             PILIH LEMBAR KERJA (SHEET EXCEL):
           </span>
-          <span className="text-xs font-semibold text-slate-600 bg-amber-50 border border-amber-200 px-3 py-1 rounded-lg">
+          <span className="text-xs xl:text-sm font-semibold text-slate-700 bg-amber-50 border border-amber-200 px-3.5 py-1.5 rounded-xl">
             💡 Petunjuk: Ubah data di <strong>Sheet 1 (Tabel Utama)</strong>,
             maka Sheet 2 s/d 7 akan terisi otomatis!
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {WORKBOOK_SHEETS.map((sheet) => {
             const isActive = activeSheet === sheet.id;
             return (
@@ -410,17 +410,17 @@ export function ExcelWorkbook({
                 key={sheet.id}
                 type="button"
                 onClick={() => setActiveSheet(sheet.id)}
-                className={`flex flex-col items-start rounded-xl px-3.5 py-2.5 text-left transition-all cursor-pointer border-2 ${
+                className={`flex flex-col items-start rounded-xl px-4 py-3 text-left transition-all cursor-pointer border-2 ${
                   isActive
                     ? "border-emerald-700 bg-emerald-700 text-white shadow-sm"
                     : "border-slate-200 bg-slate-50 text-slate-800 hover:border-emerald-400 hover:bg-emerald-50/50"
                 }`}
               >
-                <span className="text-sm font-extrabold leading-tight">
+                <span className="text-sm xl:text-base font-extrabold leading-tight">
                   {sheet.shortTitle}
                 </span>
                 <span
-                  className={`mt-0.5 text-xs ${
+                  className={`mt-1 text-xs xl:text-sm ${
                     isActive ? "text-emerald-100" : "text-slate-500"
                   }`}
                 >
@@ -435,7 +435,7 @@ export function ExcelWorkbook({
       {/* =====================================================================
           ISI LEMBAR KERJA (WORKBOOK CONTENT)
          ===================================================================== */}
-      <div className="rounded-2xl border-2 border-slate-300 bg-white p-4 sm:p-6 shadow-sm">
+      <div className="rounded-2xl border-2 border-slate-300 bg-white p-5 sm:p-7 xl:p-9 shadow-sm">
         {/* ===================================================================
             SHEET 1: TABEL UTAMA (INPUT, EDIT LANGSUNG, & PEMBAGIAN BARANG)
            =================================================================== */}
@@ -894,79 +894,79 @@ export function ExcelWorkbook({
             )}
 
             {/* TABEL EXCEL INTERAKTIF 18 BARANG */}
-            <div className="overflow-x-auto rounded-xl border-2 border-slate-800">
-              <table className="w-full border-collapse text-sm">
+            <div className="overflow-x-auto rounded-2xl border-2 border-slate-800 shadow-xs">
+              <table className="w-full min-w-[1180px] border-collapse text-sm xl:text-base">
                 <thead>
                   <tr className="bg-emerald-800 text-white font-bold text-center">
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-2.5 py-2.5 w-12"
+                      className="border border-slate-600 px-3 py-3.5 w-14"
                     >
                       No
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-3 py-2.5 text-left"
+                      className="border border-slate-600 px-4 py-3.5 text-left min-w-[240px]"
                     >
                       Nama Barang
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-3 py-2.5"
+                      className="border border-slate-600 px-4 py-3.5 min-w-[140px]"
                     >
                       Merek / Ukuran
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-2.5 py-2.5"
+                      className="border border-slate-600 px-3 py-3.5 w-24"
                     >
                       Satuan
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-3 py-2.5 bg-blue-900"
+                      className="border border-slate-600 px-4 py-3.5 bg-blue-900 w-32"
                     >
                       Barang Masuk
                     </th>
                     <th
                       colSpan={3}
-                      className="border border-slate-600 px-3 py-1.5 bg-amber-700"
+                      className="border border-slate-600 px-4 py-2 bg-amber-700"
                     >
                       Pembagian Barang Keluar per Unit Kerja
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-2.5 py-2.5 bg-emerald-950"
+                      className="border border-slate-600 px-3 py-3.5 bg-emerald-950 w-28"
                     >
                       Sisa Stok
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-3 py-2.5 text-right"
+                      className="border border-slate-600 px-4 py-3.5 text-right min-w-[150px]"
                     >
                       Harga Satuan (Rp)
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-3 py-2.5 text-right"
+                      className="border border-slate-600 px-4 py-3.5 text-right min-w-[165px]"
                     >
                       Jumlah Harga (Rp)
                     </th>
                     <th
                       rowSpan={2}
-                      className="no-print border border-slate-600 px-3 py-2.5 w-44"
+                      className="no-print border border-slate-600 px-4 py-3.5 w-52"
                     >
                       Tombol Ubah / Hapus
                     </th>
                   </tr>
-                  <tr className="bg-amber-600 text-white font-bold text-center text-xs">
-                    <th className="border border-slate-600 px-2.5 py-1.5">
+                  <tr className="bg-amber-600 text-white font-bold text-center text-xs xl:text-sm">
+                    <th className="border border-slate-600 px-3 py-2 w-28">
                       BRIDA Sumsel
                     </th>
-                    <th className="border border-slate-600 px-2.5 py-1.5">
+                    <th className="border border-slate-600 px-3 py-2 w-28">
                       UPTB SSTP
                     </th>
-                    <th className="border border-slate-600 px-2.5 py-1.5">
+                    <th className="border border-slate-600 px-3 py-2 w-28">
                       UPTB KRS
                     </th>
                   </tr>
@@ -1142,33 +1142,33 @@ export function ExcelWorkbook({
                         key={item.itemId}
                         className="hover:bg-emerald-50/40 transition-colors"
                       >
-                        <td className="border border-slate-300 px-2.5 py-2.5 text-center font-bold text-slate-600">
+                        <td className="border border-slate-300 px-3 py-3.5 text-center font-bold text-slate-600">
                           {item.sortOrder}
                         </td>
-                        <td className="border border-slate-300 px-3 py-2.5 font-bold text-slate-900">
+                        <td className="border border-slate-300 px-4 py-3.5 font-bold text-slate-900">
                           {item.name}
                         </td>
-                        <td className="border border-slate-300 px-3 py-2.5 text-center text-slate-700">
+                        <td className="border border-slate-300 px-4 py-3.5 text-center text-slate-700">
                           {item.specification}
                         </td>
-                        <td className="border border-slate-300 px-2.5 py-2.5 text-center font-medium text-slate-700">
+                        <td className="border border-slate-300 px-3 py-3.5 text-center font-medium text-slate-700">
                           {item.unit}
                         </td>
-                        <td className="border border-slate-300 px-3 py-2.5 text-center font-extrabold text-blue-800 bg-blue-50/40 text-base">
+                        <td className="border border-slate-300 px-4 py-3.5 text-center font-extrabold text-blue-800 bg-blue-50/40 text-base xl:text-lg">
                           {item.incomingQty}
                         </td>
-                        <td className="border border-slate-300 px-2.5 py-2.5 text-center font-bold text-slate-900 bg-amber-50/30 text-base">
+                        <td className="border border-slate-300 px-3 py-3.5 text-center font-bold text-slate-900 bg-amber-50/30 text-base xl:text-lg">
                           {item.qtyBrida}
                         </td>
-                        <td className="border border-slate-300 px-2.5 py-2.5 text-center font-bold text-slate-900 bg-amber-50/30 text-base">
+                        <td className="border border-slate-300 px-3 py-3.5 text-center font-bold text-slate-900 bg-amber-50/30 text-base xl:text-lg">
                           {item.qtySstp}
                         </td>
-                        <td className="border border-slate-300 px-2.5 py-2.5 text-center font-bold text-slate-900 bg-amber-50/30 text-base">
+                        <td className="border border-slate-300 px-3 py-3.5 text-center font-bold text-slate-900 bg-amber-50/30 text-base xl:text-lg">
                           {item.qtyKrs}
                         </td>
-                        <td className="border border-slate-300 px-2.5 py-2.5 text-center bg-emerald-50/40">
+                        <td className="border border-slate-300 px-3 py-3.5 text-center bg-emerald-50/40">
                           <span
-                            className={`inline-block rounded-lg px-2.5 py-0.5 text-sm font-extrabold ${
+                            className={`inline-block rounded-lg px-3 py-1 text-sm xl:text-base font-extrabold ${
                               item.remainingQty > 0
                                 ? "bg-emerald-100 text-emerald-900"
                                 : "bg-slate-200 text-slate-700"
@@ -1177,29 +1177,29 @@ export function ExcelWorkbook({
                             {item.remainingQty}
                           </span>
                         </td>
-                        <td className="border border-slate-300 px-3 py-2.5 text-right font-mono font-semibold text-slate-800">
+                        <td className="border border-slate-300 px-4 py-3.5 text-right font-mono font-semibold text-slate-800">
                           {formatRupiah(item.unitPrice, false)}
                         </td>
-                        <td className="border border-slate-300 px-3 py-2.5 text-right font-mono font-extrabold text-slate-900">
+                        <td className="border border-slate-300 px-4 py-3.5 text-right font-mono font-extrabold text-slate-900">
                           {formatRupiah(item.incomingValue, false)}
                         </td>
-                        <td className="no-print border border-slate-300 px-2.5 py-2 text-center">
-                          <div className="flex items-center justify-center gap-1.5">
+                        <td className="no-print border border-slate-300 px-3 py-3 text-center">
+                          <div className="flex items-center justify-center gap-2">
                             <button
                               type="button"
                               onClick={() => startEditRow(item)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs xl:text-sm font-bold text-white hover:bg-blue-700 transition-colors cursor-pointer"
                             >
-                              <Pencil className="h-3.5 w-3.5" />
+                              <Pencil className="h-4 w-4" />
                               Ubah
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteItem(item)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-rose-100 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-200 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-100 px-3 py-2 text-xs xl:text-sm font-bold text-rose-700 hover:bg-rose-200 transition-colors cursor-pointer"
                               title="Hapus Barang"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="h-4 w-4" />
                               Hapus
                             </button>
                           </div>
@@ -2752,3 +2752,4 @@ export function ExcelWorkbook({
     </div>
   );
 }
+

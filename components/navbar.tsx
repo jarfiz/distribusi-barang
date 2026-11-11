@@ -41,8 +41,8 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b-2 border-emerald-900 bg-emerald-800 text-white shadow-md">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3 gap-3">
+      <div className="mx-auto max-w-[1920px] px-4 sm:px-8 lg:px-12 2xl:px-16">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between py-4 gap-4">
           {/* Brand Title - Simple, Big, Clear */}
           <div className="flex items-center justify-between gap-3">
             <Link href="/" className="flex items-center gap-3">

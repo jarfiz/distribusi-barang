@@ -33,11 +33,11 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-slate-100 text-slate-900">
         <Navbar />
-        <main className="flex-1 mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8 py-5">
+        <main className="flex-1 mx-auto w-full max-w-[1920px] px-4 sm:px-8 lg:px-12 2xl:px-16 py-6 sm:py-8">
           {children}
         </main>
-        <footer className="no-print border-t border-slate-300 bg-white py-4 text-center text-sm text-slate-600">
-          <div className="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+        <footer className="no-print border-t border-slate-300 bg-white py-5 text-center text-sm text-slate-600">
+          <div className="mx-auto max-w-[1920px] px-4 sm:px-8 lg:px-12 2xl:px-16 flex flex-col sm:flex-row items-center justify-between gap-2">
             <span className="font-semibold">
               BRIDA Provinsi Sumatera Selatan — Buku Persediaan Komponen Alat
               Listrik & Elektronik (ALE)
