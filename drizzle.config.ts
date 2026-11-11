@@ -11,3 +11,4 @@ export default defineConfig({
       "postgresql://postgres:postgres@localhost:5432/si_bmd_ale",
   },
 });
+

@@ -18,3 +18,4 @@ main().catch((err) => {
   console.error("❌ Gagal menjalankan seed:", err);
   process.exit(1);
 });
+

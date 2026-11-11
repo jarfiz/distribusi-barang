@@ -293,3 +293,4 @@ export const INITIAL_ITEMS: SeedItemDefinition[] = [
     outKrs: 0,
   },
 ];
+

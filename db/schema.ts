@@ -170,3 +170,4 @@ export const outgoingItemsRelations = relations(outgoingItems, ({ one }) => ({
     references: [items.id],
   }),
 }));
+
