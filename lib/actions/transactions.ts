@@ -33,14 +33,14 @@ const incomingRowSchema = z.object({
 
 const incomingReceiptSchema = z.object({
   receiptDate: z.string().min(1, "Tanggal penerimaan wajib diisi"),
-  vendorMode: z.enum(["existing", "new"]),
+  vendorMode: z.enum(["existing", "new"]).default("existing"),
   vendorId: z.string().optional(),
   newVendorName: z.string().optional(),
   newVendorAddress: z.string().optional(),
   invoiceNo: z.string().min(1, "Nomor faktur wajib diisi"),
-  invoiceDate: z.string().min(1, "Tanggal faktur wajib diisi"),
-  bastNo: z.string().min(1, "Nomor BAST wajib diisi"),
-  bastDate: z.string().min(1, "Tanggal BAST wajib diisi"),
+  invoiceDate: z.string().optional(),
+  bastNo: z.string().optional(),
+  bastDate: z.string().optional(),
   orderNo: z.string().optional(),
   orderDate: z.string().optional(),
   semester: z.coerce.number().int().min(1).max(2).default(1),
@@ -85,16 +85,19 @@ export async function createIncomingReceiptAction(
       return { success: false, message: "Pilih rekanan/vendor terlebih dahulu" };
     }
 
-    // 2. Insert receipt header
+    // 2. Insert receipt header (fallback dates cleanly to receiptDate when simplified)
+    const effectiveInvoiceDate = data.invoiceDate?.trim() || data.receiptDate;
+    const effectiveBastDate = data.bastDate?.trim() || data.receiptDate;
+    const effectiveBastNo = data.bastNo?.trim() || "-";
     const receiptId = `rec-${Date.now()}`;
     await db.insert(incomingReceipts).values({
       id: receiptId,
       receiptDate: new Date(`${data.receiptDate}T08:00:00.000Z`),
       vendorId: finalVendorId,
       invoiceNo: data.invoiceNo.trim(),
-      invoiceDate: new Date(`${data.invoiceDate}T08:00:00.000Z`),
-      bastNo: data.bastNo.trim(),
-      bastDate: new Date(`${data.bastDate}T08:00:00.000Z`),
+      invoiceDate: new Date(`${effectiveInvoiceDate}T08:00:00.000Z`),
+      bastNo: effectiveBastNo,
+      bastDate: new Date(`${effectiveBastDate}T08:00:00.000Z`),
       orderNo: data.orderNo?.trim() || null,
       orderDate: data.orderDate
         ? new Date(`${data.orderDate}T08:00:00.000Z`)
@@ -105,6 +108,7 @@ export async function createIncomingReceiptAction(
     });
 
     // 3. Process items
+    const existingItemsCount = (await db.select({ id: items.id }).from(items)).length;
     for (let idx = 0; idx < data.rows.length; idx++) {
       const row = data.rows[idx];
       let targetItemId = row.itemId ?? "";
@@ -127,7 +131,7 @@ export async function createIncomingReceiptAction(
           unit: row.newItemUnit?.trim() || "Buah",
           defaultPrice: row.unitPrice,
           minimumStock: 2,
-          sortOrder: 100 + idx,
+          sortOrder: existingItemsCount + idx + 1,
         });
       } else {
         if (!targetItemId) {
@@ -181,12 +185,12 @@ const outgoingRowSchema = z.object({
 });
 
 const outgoingShipmentSchema = z.object({
-  shipmentDate: z.string().min(1, "Tanggal pengeluaran wajib diisi"),
+  shipmentDate: z.string().min(1, "Tanggal penyaluran wajib diisi"),
   sppbNo: z.string().min(1, "Nomor SPPB wajib diisi"),
-  sppbDate: z.string().min(1, "Tanggal SPPB wajib diisi"),
+  sppbDate: z.string().optional(),
   workUnitId: z.string().min(1, "Unit kerja penerima wajib dipilih"),
-  deliveryDate: z.string().min(1, "Tanggal penyerahan wajib diisi"),
-  quarter: z.coerce.number().int().min(1).max(4).default(1),
+  deliveryDate: z.string().optional(),
+  quarter: z.coerce.number().int().min(1).max(4).optional(),
   semester: z.coerce.number().int().min(1).max(2).default(1),
   budgetYear: z.coerce.number().int().min(2020).max(2100).default(2026),
   recipientName: z.string().optional(),
@@ -244,14 +248,19 @@ export async function createOutgoingShipmentAction(
     }
 
     const shipmentId = `ship-${Date.now()}`;
+    const effectiveSppbDate = data.sppbDate?.trim() || data.shipmentDate;
+    const effectiveDeliveryDate = data.deliveryDate?.trim() || data.shipmentDate;
+    const shipMonth = new Date(`${data.shipmentDate}T08:00:00.000Z`).getUTCMonth() + 1;
+    const effectiveQuarter = data.quarter ?? Math.min(4, Math.max(1, Math.ceil(shipMonth / 3)));
+
     await db.insert(outgoingShipments).values({
       id: shipmentId,
       shipmentDate: new Date(`${data.shipmentDate}T08:00:00.000Z`),
       sppbNo: data.sppbNo.trim(),
-      sppbDate: new Date(`${data.sppbDate}T08:00:00.000Z`),
+      sppbDate: new Date(`${effectiveSppbDate}T08:00:00.000Z`),
       workUnitId: data.workUnitId,
-      deliveryDate: new Date(`${data.deliveryDate}T08:00:00.000Z`),
-      quarter: data.quarter,
+      deliveryDate: new Date(`${effectiveDeliveryDate}T08:00:00.000Z`),
+      quarter: effectiveQuarter,
       semester: data.semester,
       budgetYear: data.budgetYear,
       recipientName: data.recipientName?.trim() || null,

@@ -305,6 +305,9 @@ export async function updateReceiptHeaderAction(
     const semester = payload.semester || 1;
     const budgetYear = payload.budgetYear || 2026;
     const vendorId = payload.vendorId || INITIAL_VENDOR.id;
+    const effectiveInvoiceDate = payload.invoiceDate?.trim() || payload.receiptDate;
+    const effectiveBastDate = payload.bastDate?.trim() || payload.receiptDate;
+    const effectiveBastNo = payload.bastNo?.trim() || "-";
 
     if (!payload.receiptId || payload.receiptId === "NEW") {
       const newReceiptId = `receipt-${semester}-${budgetYear}-${Date.now()}`;
@@ -313,9 +316,9 @@ export async function updateReceiptHeaderAction(
         receiptDate: new Date(`${payload.receiptDate}T08:00:00.000Z`),
         vendorId,
         invoiceNo: payload.invoiceNo.trim(),
-        invoiceDate: new Date(`${payload.invoiceDate}T08:00:00.000Z`),
-        bastNo: payload.bastNo.trim(),
-        bastDate: new Date(`${payload.bastDate}T08:00:00.000Z`),
+        invoiceDate: new Date(`${effectiveInvoiceDate}T08:00:00.000Z`),
+        bastNo: effectiveBastNo,
+        bastDate: new Date(`${effectiveBastDate}T08:00:00.000Z`),
         orderNo: payload.orderNo?.trim() || null,
         orderDate: payload.orderDate
           ? new Date(`${payload.orderDate}T08:00:00.000Z`)
@@ -331,9 +334,9 @@ export async function updateReceiptHeaderAction(
           receiptDate: new Date(`${payload.receiptDate}T08:00:00.000Z`),
           vendorId,
           invoiceNo: payload.invoiceNo.trim(),
-          invoiceDate: new Date(`${payload.invoiceDate}T08:00:00.000Z`),
-          bastNo: payload.bastNo.trim(),
-          bastDate: new Date(`${payload.bastDate}T08:00:00.000Z`),
+          invoiceDate: new Date(`${effectiveInvoiceDate}T08:00:00.000Z`),
+          bastNo: effectiveBastNo,
+          bastDate: new Date(`${effectiveBastDate}T08:00:00.000Z`),
           orderNo: payload.orderNo?.trim() || null,
           orderDate: payload.orderDate
             ? new Date(`${payload.orderDate}T08:00:00.000Z`)
@@ -473,14 +476,17 @@ export async function updateShipmentHeaderAction(
   try {
     await requireAuthenticatedUser();
     await ensureDbReady();
+    const effectiveSppbDate = payload.sppbDate?.trim() || payload.shipmentDate;
+    const effectiveDeliveryDate =
+      payload.deliveryDate?.trim() || payload.shipmentDate;
     await db
       .update(outgoingShipments)
       .set({
         shipmentDate: new Date(`${payload.shipmentDate}T08:00:00.000Z`),
         sppbNo: payload.sppbNo.trim(),
-        sppbDate: new Date(`${payload.sppbDate}T08:00:00.000Z`),
+        sppbDate: new Date(`${effectiveSppbDate}T08:00:00.000Z`),
         workUnitId: payload.workUnitId,
-        deliveryDate: new Date(`${payload.deliveryDate}T08:00:00.000Z`),
+        deliveryDate: new Date(`${effectiveDeliveryDate}T08:00:00.000Z`),
         recipientName: payload.recipientName?.trim() || null,
         notes: payload.notes?.trim() || null,
       })

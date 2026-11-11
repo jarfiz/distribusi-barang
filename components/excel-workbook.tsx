@@ -139,6 +139,9 @@ export function ExcelWorkbook({
   // State for Inline Row Editing / Adding in Main Table
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [isAddingNewRow, setIsAddingNewRow] = useState(false);
+  const [showAddRowDistribution, setShowAddRowDistribution] = useState(false);
+  const [showReceiptAdvanced, setShowReceiptAdvanced] = useState(false);
+  const [showShipmentAdvanced, setShowShipmentAdvanced] = useState(false);
   const [rowForm, setRowForm] = useState({
     name: "",
     specification: "",
@@ -146,7 +149,7 @@ export function ExcelWorkbook({
     unit: "Buah",
     unitPrice: 0,
     incomingQty: 1,
-    qtyBrida: 1,
+    qtyBrida: 0,
     qtySstp: 0,
     qtyKrs: 0,
   });
@@ -230,15 +233,16 @@ export function ExcelWorkbook({
 
   const startAddNewRow = () => {
     setEditingItemId(null);
+    setShowAddRowDistribution(false);
     setIsAddingNewRow(true);
     setRowForm({
       name: "",
       specification: "",
       manufactureYear: report.budgetYear,
       unit: "Buah",
-      unitPrice: 25000,
+      unitPrice: 0,
       incomingQty: 1,
-      qtyBrida: 1,
+      qtyBrida: 0,
       qtySstp: 0,
       qtyKrs: 0,
     });
@@ -622,11 +626,11 @@ export function ExcelWorkbook({
 
               {/* Form Edit Surat jika tombol Ubah diklik */}
               {editingReceiptId && (
-                <div className="mt-4 border-t-2 border-slate-200 pt-4 space-y-4">
+                <div className="mt-4 border-t border-slate-200 pt-4 space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Nama Rekanan / CV:
+                      <label className="font-semibold text-slate-700 block mb-1">
+                        Rekanan / CV:
                       </label>
                       <select
                         value={receiptForm.vendorId}
@@ -636,7 +640,7 @@ export function ExcelWorkbook({
                             vendorId: e.target.value,
                           })
                         }
-                        className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 font-semibold"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold focus:border-emerald-700 focus:outline-none"
                       >
                         {report.master.vendors.map((v) => (
                           <option key={v.id} value={v.id}>
@@ -646,23 +650,30 @@ export function ExcelWorkbook({
                       </select>
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Tanggal Terima Barang:
+                      <label className="font-semibold text-slate-700 block mb-1">
+                        Tanggal Surat:
                       </label>
                       <input
                         type="date"
                         value={receiptForm.receiptDate}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const nextDate = e.target.value;
                           setReceiptForm({
                             ...receiptForm,
-                            receiptDate: e.target.value,
-                          })
-                        }
-                        className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2"
+                            receiptDate: nextDate,
+                            invoiceDate: showReceiptAdvanced
+                              ? receiptForm.invoiceDate
+                              : nextDate,
+                            bastDate: showReceiptAdvanced
+                              ? receiptForm.bastDate
+                              : nextDate,
+                          });
+                        }}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 focus:border-emerald-700 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">
+                      <label className="font-semibold text-slate-700 block mb-1">
                         Nomor Faktur:
                       </label>
                       <input
@@ -674,28 +685,12 @@ export function ExcelWorkbook({
                             invoiceNo: e.target.value,
                           })
                         }
-                        className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 font-mono"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono focus:border-emerald-700 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Tanggal Faktur:
-                      </label>
-                      <input
-                        type="date"
-                        value={receiptForm.invoiceDate}
-                        onChange={(e) =>
-                          setReceiptForm({
-                            ...receiptForm,
-                            invoiceDate: e.target.value,
-                          })
-                        }
-                        className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Nomor BAST:
+                      <label className="font-semibold text-slate-700 block mb-1">
+                        Nomor BAST (opsional):
                       </label>
                       <input
                         type="text"
@@ -706,63 +701,97 @@ export function ExcelWorkbook({
                             bastNo: e.target.value,
                           })
                         }
-                        className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Tanggal BAST:
-                      </label>
-                      <input
-                        type="date"
-                        value={receiptForm.bastDate}
-                        onChange={(e) =>
-                          setReceiptForm({
-                            ...receiptForm,
-                            bastDate: e.target.value,
-                          })
-                        }
-                        className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Nomor Surat Pesanan (SP):
-                      </label>
-                      <input
-                        type="text"
-                        value={receiptForm.orderNo}
-                        onChange={(e) =>
-                          setReceiptForm({
-                            ...receiptForm,
-                            orderNo: e.target.value,
-                          })
-                        }
-                        className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Tanggal SP:
-                      </label>
-                      <input
-                        type="date"
-                        value={receiptForm.orderDate}
-                        onChange={(e) =>
-                          setReceiptForm({
-                            ...receiptForm,
-                            orderDate: e.target.value,
-                          })
-                        }
-                        className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono focus:border-emerald-700 focus:outline-none"
                       />
                     </div>
                   </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setShowReceiptAdvanced((prev) => !prev)}
+                      className="text-xs font-semibold text-slate-600 hover:text-emerald-700 cursor-pointer"
+                    >
+                      {showReceiptAdvanced
+                        ? "▲ Sembunyikan No. SP & Tanggal Terpisah"
+                        : "▼ Ubah No. SP / Tanggal Berbeda (Opsional)"}
+                    </button>
+
+                    {showReceiptAdvanced && (
+                      <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+                        <div>
+                          <label className="font-semibold text-slate-600 block mb-1">
+                            Tanggal Faktur:
+                          </label>
+                          <input
+                            type="date"
+                            value={receiptForm.invoiceDate}
+                            onChange={(e) =>
+                              setReceiptForm({
+                                ...receiptForm,
+                                invoiceDate: e.target.value,
+                              })
+                            }
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                          />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-slate-600 block mb-1">
+                            Tanggal BAST:
+                          </label>
+                          <input
+                            type="date"
+                            value={receiptForm.bastDate}
+                            onChange={(e) =>
+                              setReceiptForm({
+                                ...receiptForm,
+                                bastDate: e.target.value,
+                              })
+                            }
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                          />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-slate-600 block mb-1">
+                            Nomor Surat Pesanan (SP):
+                          </label>
+                          <input
+                            type="text"
+                            value={receiptForm.orderNo}
+                            onChange={(e) =>
+                              setReceiptForm({
+                                ...receiptForm,
+                                orderNo: e.target.value,
+                              })
+                            }
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-slate-600 block mb-1">
+                            Tanggal SP:
+                          </label>
+                          <input
+                            type="date"
+                            value={receiptForm.orderDate}
+                            onChange={(e) =>
+                              setReceiptForm({
+                                ...receiptForm,
+                                orderDate: e.target.value,
+                              })
+                            }
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setEditingReceiptId(null)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
                     >
                       <X className="h-4 w-4" /> Batal
                     </button>
@@ -770,7 +799,7 @@ export function ExcelWorkbook({
                       type="button"
                       disabled={isPending}
                       onClick={handleSaveReceiptHeader}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-800 cursor-pointer"
                     >
                       <Save className="h-4 w-4" /> Simpan Perubahan Surat
                     </button>
@@ -819,10 +848,11 @@ export function ExcelWorkbook({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-                  <div className="sm:col-span-2">
+                {/* 5 Kolom Inti Barang & Masuk */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-sm">
+                  <div className="lg:col-span-2">
                     <label className="font-semibold text-slate-700 block mb-1">
-                      Nama Barang:
+                      Nama Barang *
                     </label>
                     <input
                       type="text"
@@ -831,16 +861,16 @@ export function ExcelWorkbook({
                       onChange={(e) =>
                         setRowForm({ ...rowForm, name: e.target.value })
                       }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base font-semibold focus:border-emerald-700 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold focus:border-emerald-700 focus:outline-none"
                     />
                   </div>
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
-                      Merek / Ukuran:
+                      Merek (opsional)
                     </label>
                     <input
                       type="text"
-                      placeholder="Contoh: Supreme / Schneider"
+                      placeholder="Contoh: Supreme"
                       value={rowForm.specification}
                       onChange={(e) =>
                         setRowForm({
@@ -848,19 +878,19 @@ export function ExcelWorkbook({
                           specification: e.target.value,
                         })
                       }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base focus:border-emerald-700 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
                     />
                   </div>
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
-                      Satuan Ukuran:
+                      Satuan
                     </label>
                     <select
                       value={rowForm.unit}
                       onChange={(e) =>
                         setRowForm({ ...rowForm, unit: e.target.value })
                       }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base font-semibold focus:border-emerald-700 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold focus:border-emerald-700 focus:outline-none"
                     >
                       {UNIT_OPTIONS.map((u) => (
                         <option key={u} value={u}>
@@ -869,10 +899,9 @@ export function ExcelWorkbook({
                       ))}
                     </select>
                   </div>
-
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
-                      Harga Satuan (Rp):
+                      Harga Satuan (Rp)
                     </label>
                     <input
                       type="number"
@@ -885,12 +914,12 @@ export function ExcelWorkbook({
                           unitPrice: Number(e.target.value),
                         })
                       }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base font-mono font-bold focus:border-emerald-700 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono font-bold focus:border-emerald-700 focus:outline-none"
                     />
                   </div>
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
-                      Jumlah Barang Masuk:
+                      Qty Masuk *
                     </label>
                     <input
                       type="number"
@@ -902,62 +931,78 @@ export function ExcelWorkbook({
                           incomingQty: Number(e.target.value),
                         })
                       }
-                      className="w-full rounded-lg border border-emerald-600 bg-white px-3 py-2 text-sm sm:text-base font-bold text-slate-900 focus:outline-none"
+                      className="w-full rounded-lg border border-emerald-600 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:outline-none"
                     />
                   </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 block mb-1">
-                      Dibagi ke BRIDA:
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={rowForm.qtyBrida}
-                      onChange={(e) =>
-                        setRowForm({
-                          ...rowForm,
-                          qtyBrida: Number(e.target.value),
-                        })
-                      }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base font-bold focus:border-emerald-700 focus:outline-none"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="font-semibold text-slate-700 block mb-1">
-                        Ke SSTP:
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={rowForm.qtySstp}
-                        onChange={(e) =>
-                          setRowForm({
-                            ...rowForm,
-                            qtySstp: Number(e.target.value),
-                          })
-                        }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base font-bold focus:border-emerald-700 focus:outline-none"
-                      />
+                </div>
+
+                {/* Toggle Opsional: Pembagian Langsung */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddRowDistribution((prev) => !prev)}
+                    className="text-xs font-semibold text-slate-600 hover:text-emerald-700 cursor-pointer"
+                  >
+                    {showAddRowDistribution
+                      ? "▲ Sembunyikan Pembagian Langsung ke Unit"
+                      : "▼ Bagi Langsung ke BRIDA / SSTP / KRS Sekarang (Opsional)"}
+                  </button>
+
+                  {showAddRowDistribution && (
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm rounded-lg border border-slate-200 bg-white p-3.5">
+                      <div>
+                        <label className="font-semibold text-slate-700 block mb-1">
+                          Dibagi ke BRIDA:
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={rowForm.qtyBrida}
+                          onChange={(e) =>
+                            setRowForm({
+                              ...rowForm,
+                              qtyBrida: Number(e.target.value),
+                            })
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold focus:border-emerald-700 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-semibold text-slate-700 block mb-1">
+                          Ke UPTB SSTP:
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={rowForm.qtySstp}
+                          onChange={(e) =>
+                            setRowForm({
+                              ...rowForm,
+                              qtySstp: Number(e.target.value),
+                            })
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold focus:border-emerald-700 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-semibold text-slate-700 block mb-1">
+                          Ke UPTB KRS:
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={rowForm.qtyKrs}
+                          onChange={(e) =>
+                            setRowForm({
+                              ...rowForm,
+                              qtyKrs: Number(e.target.value),
+                            })
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold focus:border-emerald-700 focus:outline-none"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className="font-semibold text-slate-700 block mb-1">
-                        Ke KRS:
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={rowForm.qtyKrs}
-                        onChange={(e) =>
-                          setRowForm({
-                            ...rowForm,
-                            qtyKrs: Number(e.target.value),
-                          })
-                        }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base font-bold focus:border-emerald-700 focus:outline-none"
-                      />
-                    </div>
-                  </div>
+                  )}
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200">
@@ -1973,9 +2018,9 @@ export function ExcelWorkbook({
                 <div className="text-sm font-bold text-slate-900">
                   Ubah Dokumen SPPB Pengeluaran Barang
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">
+                    <label className="font-semibold text-slate-700 block mb-1">
                       Unit Kerja Penerima:
                     </label>
                     <select
@@ -1986,7 +2031,7 @@ export function ExcelWorkbook({
                           workUnitId: e.target.value,
                         })
                       }
-                      className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 font-semibold"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold focus:border-emerald-700 focus:outline-none"
                     >
                       {report.master.workUnits.map((u) => (
                         <option key={u.id} value={u.id}>
@@ -1996,7 +2041,7 @@ export function ExcelWorkbook({
                     </select>
                   </div>
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">
+                    <label className="font-semibold text-slate-700 block mb-1">
                       Nomor SPPB:
                     </label>
                     <input
@@ -2008,43 +2053,62 @@ export function ExcelWorkbook({
                           sppbNo: e.target.value,
                         })
                       }
-                      className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 font-mono"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono focus:border-emerald-700 focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      Tanggal Dikeluarkan:
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Tanggal Penyaluran:
                     </label>
                     <input
                       type="date"
                       value={shipmentForm.shipmentDate}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const nextDate = e.target.value;
                         setShipmentForm({
                           ...shipmentForm,
-                          shipmentDate: e.target.value,
-                          sppbDate: e.target.value,
-                        })
-                      }
-                      className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      Tanggal Penyerahan:
-                    </label>
-                    <input
-                      type="date"
-                      value={shipmentForm.deliveryDate}
-                      onChange={(e) =>
-                        setShipmentForm({
-                          ...shipmentForm,
-                          deliveryDate: e.target.value,
-                        })
-                      }
-                      className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2"
+                          shipmentDate: nextDate,
+                          sppbDate: nextDate,
+                          deliveryDate: showShipmentAdvanced
+                            ? shipmentForm.deliveryDate
+                            : nextDate,
+                        });
+                      }}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 focus:border-emerald-700 focus:outline-none"
                     />
                   </div>
                 </div>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowShipmentAdvanced((prev) => !prev)}
+                    className="text-xs font-semibold text-slate-600 hover:text-emerald-700 cursor-pointer"
+                  >
+                    {showShipmentAdvanced
+                      ? "▲ Sembunyikan Tanggal Penyerahan Berbeda"
+                      : "▼ Ubah Tanggal Penyerahan Terpisah (Opsional)"}
+                  </button>
+                  {showShipmentAdvanced && (
+                    <div className="mt-2 max-w-xs text-sm">
+                      <label className="font-semibold text-slate-600 block mb-1">
+                        Tanggal Penyerahan Barang:
+                      </label>
+                      <input
+                        type="date"
+                        value={shipmentForm.deliveryDate}
+                        onChange={(e) =>
+                          setShipmentForm({
+                            ...shipmentForm,
+                            deliveryDate: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                      />
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
@@ -2057,7 +2121,7 @@ export function ExcelWorkbook({
                     type="button"
                     disabled={isPending}
                     onClick={handleSaveShipmentHeader}
-                    className="rounded-lg bg-emerald-700 px-5 py-2 text-xs font-bold text-white cursor-pointer"
+                    className="rounded-lg bg-emerald-700 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-800 cursor-pointer"
                   >
                     Simpan Perubahan SPPB
                   </button>

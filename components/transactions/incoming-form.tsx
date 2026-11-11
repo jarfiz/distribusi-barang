@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useFieldArray, useWatch } from "react-hook-form";
 import {
@@ -8,9 +8,8 @@ import {
   Trash2,
   Save,
   ArrowDownToLine,
-  Sparkles,
-  Building,
-  FileText,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -26,6 +25,17 @@ interface VendorOption {
   address: string | null;
 }
 
+const UNIT_OPTIONS = [
+  "Buah",
+  "Meter",
+  "Set",
+  "Btg",
+  "Bks",
+  "Kotak",
+  "Roll",
+  "Unit",
+];
+
 export function IncomingTransactionForm({
   items,
   vendors,
@@ -39,45 +49,40 @@ export function IncomingTransactionForm({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const todayStr = "2026-03-20";
+  const todayStr = new Date().toISOString().slice(0, 10);
 
-  const {
-    register,
-    control,
-    handleSubmit,
-    setValue,
-    reset,
-    formState: { errors },
-  } = useForm<IncomingReceiptInput>({
-    defaultValues: {
-      receiptDate: todayStr,
-      vendorMode: "existing",
-      vendorId: vendors[0]?.id ?? "",
-      newVendorName: "",
-      newVendorAddress: "Palembang",
-      invoiceNo: "12/SJ/III/2026",
-      invoiceDate: todayStr,
-      bastNo: "75/BA/STP/BRIDA/2026",
-      bastDate: todayStr,
-      orderNo: "72/PES/BRIDA/2026",
-      orderDate: "2026-03-18",
-      semester: defaultSemester,
-      budgetYear: defaultYear,
-      notes: "Penambahan Persediaan Komponen ALE",
-      rows: [
-        {
-          mode: items.length > 0 ? "existing" : "new",
-          itemId: items[14]?.itemId ?? items[0]?.itemId ?? "",
-          newItemName: "",
-          newItemSpecification: "",
-          newItemUnit: "Buah",
-          quantity: 10,
-          unitPrice: items[14]?.unitPrice ?? items[0]?.unitPrice ?? 25000,
-        },
-      ],
-    },
-  });
+  const { register, control, handleSubmit, setValue, reset } =
+    useForm<IncomingReceiptInput>({
+      defaultValues: {
+        receiptDate: todayStr,
+        vendorMode: vendors.length > 0 ? "existing" : "new",
+        vendorId: vendors[0]?.id ?? "",
+        newVendorName: "",
+        newVendorAddress: "Palembang",
+        invoiceNo: "",
+        invoiceDate: "",
+        bastNo: "",
+        bastDate: "",
+        orderNo: "",
+        orderDate: "",
+        semester: defaultSemester,
+        budgetYear: defaultYear,
+        notes: "",
+        rows: [
+          {
+            mode: items.length > 0 ? "existing" : "new",
+            itemId: items[0]?.itemId ?? "",
+            newItemName: "",
+            newItemSpecification: "",
+            newItemUnit: "Buah",
+            quantity: 1,
+            unitPrice: items[0]?.unitPrice ?? 0,
+          },
+        ],
+      },
+    });
 
   const { fields, append, remove } = useFieldArray({
     control,
@@ -101,59 +106,12 @@ export function IncomingTransactionForm({
     }
   };
 
-  const handleQuickFillDemo = () => {
-    const led12 = items.find((i) => i.name.includes("12 watt")) ?? items[0];
-    const led36 = items.find((i) => i.name.includes("36 watt")) ?? items[1];
-    const mcb = items.find((i) => i.name.includes("MCB 32")) ?? items[2];
-
-    reset({
-      receiptDate: "2026-03-25",
-      vendorMode: "existing",
-      vendorId: vendors[0]?.id ?? "",
-      newVendorName: "",
-      newVendorAddress: "Palembang",
-      invoiceNo: "19/SJ/III/2026",
-      invoiceDate: "2026-03-25",
-      bastNo: "88/BA/STP/BRIDA/2026",
-      bastDate: "2026-03-25",
-      orderNo: "85/PES/BRIDA/2026",
-      orderDate: "2026-03-23",
-      semester: defaultSemester,
-      budgetYear: defaultYear,
-      notes: "Pengadaan Tahap II Komponen ALE CV. Sativa Jaya",
-      rows: [
-        {
-          mode: "existing",
-          itemId: led12?.itemId ?? "",
-          newItemName: "",
-          newItemSpecification: "",
-          newItemUnit: "Buah",
-          quantity: 15,
-          unitPrice: led12?.unitPrice ?? 25000,
-        },
-        {
-          mode: "existing",
-          itemId: led36?.itemId ?? "",
-          newItemName: "",
-          newItemSpecification: "",
-          newItemUnit: "Buah",
-          quantity: 10,
-          unitPrice: led36?.unitPrice ?? 55000,
-        },
-        {
-          mode: "existing",
-          itemId: mcb?.itemId ?? "",
-          newItemName: "",
-          newItemSpecification: "",
-          newItemUnit: "Buah",
-          quantity: 2,
-          unitPrice: mcb?.unitPrice ?? 530000,
-        },
-      ],
-    });
-    toast.info(
-      "Contoh data restock Faktur CV. Sativa Jaya berhasil diisi! Klik Simpan untuk memproses."
-    );
+  const toggleRowMode = (index: number, nextMode: "existing" | "new") => {
+    setValue(`rows.${index}.mode`, nextMode);
+    if (nextMode === "existing" && items[0]) {
+      setValue(`rows.${index}.itemId`, items[0].itemId);
+      setValue(`rows.${index}.unitPrice`, items[0].unitPrice);
+    }
   };
 
   const onSubmit = (data: IncomingReceiptInput) => {
@@ -161,6 +119,33 @@ export function IncomingTransactionForm({
       const result = await createIncomingReceiptAction(data);
       if (result.success) {
         toast.success(result.message);
+        reset({
+          receiptDate: data.receiptDate,
+          vendorMode: vendors.length > 0 ? "existing" : "new",
+          vendorId: vendors[0]?.id ?? data.vendorId,
+          newVendorName: "",
+          newVendorAddress: "Palembang",
+          invoiceNo: "",
+          invoiceDate: "",
+          bastNo: "",
+          bastDate: "",
+          orderNo: "",
+          orderDate: "",
+          semester: defaultSemester,
+          budgetYear: defaultYear,
+          notes: "",
+          rows: [
+            {
+              mode: items.length > 0 ? "existing" : "new",
+              itemId: items[0]?.itemId ?? "",
+              newItemName: "",
+              newItemSpecification: "",
+              newItemUnit: "Buah",
+              quantity: 1,
+              unitPrice: items[0]?.unitPrice ?? 0,
+            },
+          ],
+        });
         router.refresh();
       } else {
         toast.error(result.message);
@@ -171,225 +156,229 @@ export function IncomingTransactionForm({
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs space-y-6"
+      className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-6"
     >
-      {/* Top Form Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <ArrowDownToLine className="h-5 w-5 text-emerald-700" />
-            Pintu 1: Form Penerimaan Barang (Faktur & BAST Masuk)
-          </h2>
-          <p className="text-xs text-slate-500">
-            Sekali input di sini otomatis mengisi{" "}
-            <strong className="text-slate-700">Buku Penerimaan</strong>,{" "}
-            <strong className="text-slate-700">Kartu Barang</strong>,{" "}
-            <strong className="text-slate-700">Kartu Persediaan</strong>,{" "}
-            <strong className="text-slate-700">Buku Pakai Habis</strong>, dan{" "}
-            <strong className="text-slate-700">Rekap Triwulan</strong>.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleQuickFillDemo}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer self-start"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-emerald-700" />
-          Isi Contoh Faktur Restock
-        </button>
+      {/* Header Singkat */}
+      <div className="border-b border-slate-200 pb-4">
+        <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+          <ArrowDownToLine className="h-5 w-5 text-emerald-700" />
+          Catat Penerimaan Barang Masuk
+        </h2>
+        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+          Cukup isi 4 kolom utama dan daftar barang di bawah. Tanggal Faktur &
+          BAST otomatis mengikuti tanggal penerimaan.
+        </p>
       </div>
 
-      {/* Section 1: Dokumen & Rekanan */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Rekanan / Vendor */}
-        <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-              <Building className="h-3.5 w-3.5 text-blue-700" />
-              Penyedia / Rekanan
+      {/* LANGKAH 1: 4 KOLOM INTI SAJA */}
+      <div className="space-y-4">
+        <div className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+          Langkah 1 — Data Faktur & Penyedia Barang
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* 1. Tanggal */}
+          <div>
+            <label className="block text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
+              Tanggal Penerimaan *
             </label>
-            <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setValue("vendorMode", "existing")}
-                className={`rounded px-2 py-0.5 font-medium cursor-pointer ${
-                  watchedVendorMode === "existing"
-                    ? "bg-emerald-700 text-white"
-                    : "text-slate-600"
-                }`}
-              >
-                Pilih Rekanan
-              </button>
-              <button
-                type="button"
-                onClick={() => setValue("vendorMode", "new")}
-                className={`rounded px-2 py-0.5 font-medium cursor-pointer ${
-                  watchedVendorMode === "new"
-                    ? "bg-emerald-700 text-white"
-                    : "text-slate-600"
-                }`}
-              >
-                + Rekanan Baru
-              </button>
-            </div>
+            <input
+              type="date"
+              {...register("receiptDate")}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-emerald-700 focus:outline-none"
+            />
           </div>
 
-          {watchedVendorMode === "existing" ? (
-            <div>
+          {/* 2. Rekanan / CV */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs sm:text-sm font-bold text-slate-700">
+                Rekanan / CV *
+              </label>
+              {vendors.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setValue(
+                      "vendorMode",
+                      watchedVendorMode === "existing" ? "new" : "existing"
+                    )
+                  }
+                  className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  {watchedVendorMode === "existing"
+                    ? "+ CV Baru"
+                    : "← Pilih CV"}
+                </button>
+              )}
+            </div>
+
+            {watchedVendorMode === "existing" ? (
               <select
                 {...register("vendorId")}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-emerald-700 focus:outline-none"
               >
                 {vendors.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.name} {v.address ? `(${v.address})` : ""}
+                    {v.name}
                   </option>
                 ))}
               </select>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ) : (
               <input
                 type="text"
-                placeholder="Nama CV / PT Penyedia (mis. CV. Sativa Jaya)"
+                placeholder="Nama CV (mis. CV. Sativa Jaya)"
                 {...register("newVendorName")}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-lg border border-emerald-600 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none"
               />
-              <input
-                type="text"
-                placeholder="Alamat / Kota (mis. Palembang)"
-                {...register("newVendorAddress")}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
-              />
+            )}
+          </div>
+
+          {/* 3. Nomor Faktur */}
+          <div>
+            <label className="block text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
+              Nomor Faktur *
+            </label>
+            <input
+              type="text"
+              placeholder="Contoh: 08/SJ/III/2026"
+              {...register("invoiceNo")}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-emerald-700 focus:outline-none"
+            />
+          </div>
+
+          {/* 4. Nomor BAST */}
+          <div>
+            <label className="block text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
+              Nomor BAST{" "}
+              <span className="font-normal text-slate-400">(opsional)</span>
+            </label>
+            <input
+              type="text"
+              placeholder="Contoh: 61/BA/STP/BRIDA/2026"
+              {...register("bastNo")}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-emerald-700 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Toggle Detail Tambahan Opsional */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-emerald-700 cursor-pointer"
+          >
+            {showAdvanced ? (
+              <>
+                <ChevronUp className="h-4 w-4" />
+                Sembunyikan Detail Tambahan
+              </>
+            ) : (
+              <>
+                <ChevronDown className="h-4 w-4" />
+                Isi Detail Surat Tambahan (No. SP, Tanggal Berbeda, Catatan) —
+                Opsional
+              </>
+            )}
+          </button>
+
+          {showAdvanced && (
+            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs sm:text-sm">
+              {watchedVendorMode === "new" && (
+                <div>
+                  <label className="font-semibold text-slate-600 block mb-1">
+                    Kota / Alamat CV Baru
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Palembang"
+                    {...register("newVendorAddress")}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="font-semibold text-slate-600 block mb-1">
+                  Nomor Surat Pesanan (SP)
+                </label>
+                <input
+                  type="text"
+                  placeholder="59/PES/BRIDA/2026"
+                  {...register("orderNo")}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-600 block mb-1">
+                  Tanggal SP / Kontrak
+                </label>
+                <input
+                  type="date"
+                  {...register("orderDate")}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-600 block mb-1">
+                  Tanggal Faktur (jika beda)
+                </label>
+                <input
+                  type="date"
+                  {...register("invoiceDate")}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-600 block mb-1">
+                  Tanggal BAST (jika beda)
+                </label>
+                <input
+                  type="date"
+                  {...register("bastDate")}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-600 block mb-1">
+                  Semester & Tahun
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    {...register("semester")}
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
+                  >
+                    <option value={1}>Semester I</option>
+                    <option value={2}>Semester II</option>
+                  </select>
+                  <input
+                    type="number"
+                    {...register("budgetYear")}
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
+                  />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-semibold text-slate-600 block mb-1">
+                  Catatan / Keterangan
+                </label>
+                <input
+                  type="text"
+                  placeholder="Contoh: Pengadaan Komponen ALE Tahap II"
+                  {...register("notes")}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
+                />
+              </div>
             </div>
           )}
         </div>
-
-        {/* Periode & Tanggal Terima */}
-        <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
-            Tanggal Terima & Periode
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="col-span-2">
-              <input
-                type="date"
-                {...register("receiptDate")}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
-              />
-            </div>
-            <div>
-              <select
-                {...register("semester")}
-                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-              >
-                <option value={1}>Semester I</option>
-                <option value={2}>Semester II</option>
-              </select>
-            </div>
-            <div>
-              <input
-                type="number"
-                {...register("budgetYear")}
-                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-              />
-            </div>
-          </div>
-        </div>
       </div>
 
-      {/* Section 2: Nomor Faktur, BAST, dan Surat Pesanan */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-slate-200 p-4 space-y-2">
-          <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-            <FileText className="h-3.5 w-3.5 text-blue-600" />
-            Dokumen Faktur
-          </div>
-          <div>
-            <label className="text-[11px] text-slate-500">Nomor Faktur</label>
-            <input
-              type="text"
-              placeholder="08/SJ/III/2026"
-              {...register("invoiceNo")}
-              className="mt-0.5 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-            />
-          </div>
-          <div>
-            <label className="text-[11px] text-slate-500">Tanggal Faktur</label>
-            <input
-              type="date"
-              {...register("invoiceDate")}
-              className="mt-0.5 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 p-4 space-y-2">
-          <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-            <FileText className="h-3.5 w-3.5 text-emerald-600" />
-            Bukti Penerimaan (BAST)
-          </div>
-          <div>
-            <label className="text-[11px] text-slate-500">
-              Nomor BAST Pekerjaan
-            </label>
-            <input
-              type="text"
-              placeholder="61/BA/STP/BRIDA/2026"
-              {...register("bastNo")}
-              className="mt-0.5 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-            />
-          </div>
-          <div>
-            <label className="text-[11px] text-slate-500">Tanggal BAST</label>
-            <input
-              type="date"
-              {...register("bastDate")}
-              className="mt-0.5 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 p-4 space-y-2">
-          <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-            <FileText className="h-3.5 w-3.5 text-amber-600" />
-            Surat Pesanan (SP / Kontrak)
-          </div>
-          <div>
-            <label className="text-[11px] text-slate-500">
-              Nomor SP / Kontrak
-            </label>
-            <input
-              type="text"
-              placeholder="59/PES/BRIDA/2026"
-              {...register("orderNo")}
-              className="mt-0.5 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-            />
-          </div>
-          <div>
-            <label className="text-[11px] text-slate-500">
-              Tanggal SP / Kontrak
-            </label>
-            <input
-              type="date"
-              {...register("orderDate")}
-              className="mt-0.5 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Section 3: Dynamic Item Rows */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Daftar Barang Masuk (Komponen ALE)
-            </h3>
-            <p className="text-xs text-slate-500">
-              Pilih dari master barang yang sudah ada atau klik &ldquo;+ Barang
-              Baru&rdquo; jika item belum terdaftar.
-            </p>
+      {/* LANGKAH 2: DAFTAR BARANG MASUK RINGKAS */}
+      <div className="space-y-3 pt-2 border-t border-slate-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+            Langkah 2 — Daftar Barang Masuk
           </div>
           <button
             type="button"
@@ -404,28 +393,25 @@ export function IncomingTransactionForm({
                 unitPrice: items[0]?.unitPrice ?? 0,
               })
             }
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer self-start"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5 text-emerald-700" />
             Tambah Baris Barang
           </button>
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-slate-200">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full min-w-[760px] text-left border-collapse text-xs sm:text-sm">
             <thead>
-              <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 font-semibold">
-                <th className="py-2.5 px-3 w-10 text-center">No</th>
-                <th className="py-2.5 px-3 w-36">Tipe Input</th>
-                <th className="py-2.5 px-3">Nama Barang & Spesifikasi/Merk</th>
-                <th className="py-2.5 px-3 w-28 text-center">Kuantitas</th>
+              <tr className="bg-slate-800 text-white font-semibold">
+                <th className="py-2.5 px-3 w-12 text-center">No</th>
+                <th className="py-2.5 px-3">Barang</th>
+                <th className="py-2.5 px-3 w-28 text-center">Qty</th>
                 <th className="py-2.5 px-3 w-40 text-right">
                   Harga Satuan (Rp)
                 </th>
-                <th className="py-2.5 px-3 w-40 text-right">
-                  Jumlah Harga (Rp)
-                </th>
-                <th className="py-2.5 px-3 w-14 text-center">Aksi</th>
+                <th className="py-2.5 px-3 w-40 text-right">Subtotal (Rp)</th>
+                <th className="py-2.5 px-3 w-14 text-center">Hapus</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -435,96 +421,96 @@ export function IncomingTransactionForm({
                 const qty = Number(row?.quantity) || 0;
                 const price = Number(row?.unitPrice) || 0;
                 const subtotal = qty * price;
-                const selectedItem = items.find(
-                  (i) => i.itemId === row?.itemId
-                );
 
                 return (
-                  <tr key={field.id} className="bg-white hover:bg-slate-50/60">
-                    <td className="py-2.5 px-3 text-center font-semibold text-slate-500">
+                  <tr key={field.id} className="bg-white hover:bg-slate-50/70">
+                    <td className="py-3 px-3 text-center font-bold text-slate-500">
                       {index + 1}
                     </td>
-                    <td className="py-2.5 px-3">
-                      <select
-                        {...register(`rows.${index}.mode`)}
-                        className="w-full rounded-md border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs font-medium text-slate-700"
-                      >
-                        <option value="existing">Master Barang</option>
-                        <option value="new">+ Barang Baru</option>
-                      </select>
-                    </td>
-                    <td className="py-2.5 px-3">
-                      {rowMode === "existing" ? (
-                        <div className="space-y-1">
+                    <td className="py-3 px-3 space-y-2">
+                      {rowMode === "existing" && items.length > 0 ? (
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                           <select
                             value={row?.itemId ?? ""}
                             onChange={(e) =>
                               handleItemSelectChange(index, e.target.value)
                             }
-                            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
+                            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-900 focus:border-emerald-700 focus:outline-none"
                           >
                             {items.map((item) => (
                               <option key={item.itemId} value={item.itemId}>
-                                {item.sortOrder}. {item.name} ({item.specification}{" "}
-                                • {item.unit}) — Stok: {item.remainingQty}
+                                {item.name} ({item.specification} • {item.unit})
+                                — Stok: {item.remainingQty}
                               </option>
                             ))}
                           </select>
-                          {selectedItem && (
-                            <div className="text-[11px] text-slate-500">
-                              Merk: <strong>{selectedItem.specification}</strong>{" "}
-                              • Satuan: <strong>{selectedItem.unit}</strong> •
-                              Stok Saat Ini:{" "}
-                              <strong>
-                                {selectedItem.remainingQty} {selectedItem.unit}
-                              </strong>
-                            </div>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => toggleRowMode(index, "new")}
+                            className="shrink-0 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                          >
+                            + Barang Baru
+                          </button>
                         </div>
                       ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                          <input
-                            type="text"
-                            placeholder="Nama Barang Baru"
-                            {...register(`rows.${index}.newItemName`)}
-                            className="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Merk / Spesifikasi"
-                            {...register(`rows.${index}.newItemSpecification`)}
-                            className="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Satuan (Buah/Meter/Set)"
-                            {...register(`rows.${index}.newItemUnit`)}
-                            className="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
-                          />
+                        <div className="space-y-1.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-6 gap-2">
+                            <input
+                              type="text"
+                              placeholder="Nama Barang Baru *"
+                              {...register(`rows.${index}.newItemName`)}
+                              className="sm:col-span-3 rounded-lg border border-emerald-600 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Merek (opsional)"
+                              {...register(`rows.${index}.newItemSpecification`)}
+                              className="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm focus:border-emerald-700 focus:outline-none"
+                            />
+                            <select
+                              {...register(`rows.${index}.newItemUnit`)}
+                              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs sm:text-sm font-medium"
+                            >
+                              {UNIT_OPTIONS.map((u) => (
+                                <option key={u} value={u}>
+                                  {u}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          {items.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => toggleRowMode(index, "existing")}
+                              className="text-xs font-semibold text-slate-500 hover:text-emerald-700 cursor-pointer"
+                            >
+                              ← Pilih dari daftar barang yang sudah ada
+                            </button>
+                          )}
                         </div>
                       )}
                     </td>
-                    <td className="py-2.5 px-3">
+                    <td className="py-3 px-3">
                       <input
                         type="number"
                         min={1}
                         {...register(`rows.${index}.quantity`)}
-                        className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-center font-semibold text-slate-900"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-center font-bold text-slate-900 focus:border-emerald-700 focus:outline-none"
                       />
                     </td>
-                    <td className="py-2.5 px-3">
+                    <td className="py-3 px-3">
                       <input
                         type="number"
                         min={0}
                         step="500"
                         {...register(`rows.${index}.unitPrice`)}
-                        className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-right font-mono text-slate-900"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-right font-mono text-slate-900 focus:border-emerald-700 focus:outline-none"
                       />
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
+                    <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
                       {formatRupiah(subtotal)}
                     </td>
-                    <td className="py-2.5 px-3 text-center">
+                    <td className="py-3 px-3 text-center">
                       <button
                         type="button"
                         disabled={fields.length <= 1}
@@ -540,11 +526,11 @@ export function IncomingTransactionForm({
               })}
             </tbody>
             <tfoot>
-              <tr className="bg-slate-900 text-white font-bold">
-                <td colSpan={5} className="py-3 px-4 text-right uppercase">
-                  Total Nilai Faktur Penerimaan
+              <tr className="bg-slate-100 text-slate-900 font-extrabold border-t-2 border-slate-300">
+                <td colSpan={4} className="py-3 px-4 text-right uppercase text-xs">
+                  Total Nilai Penerimaan
                 </td>
-                <td className="py-3 px-3 text-right font-mono text-sm text-emerald-300">
+                <td className="py-3 px-3 text-right font-mono text-sm sm:text-base text-emerald-800">
                   {formatRupiah(grandTotal)}
                 </td>
                 <td />
@@ -554,28 +540,15 @@ export function IncomingTransactionForm({
         </div>
       </div>
 
-      {/* Notes & Submit */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
-        <div className="flex-1">
-          <input
-            type="text"
-            placeholder="Catatan / Keterangan tambahan (opsional)..."
-            {...register("notes")}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-800"
-          />
-          {errors.root && (
-            <p className="mt-1 text-xs text-rose-600">{errors.root.message}</p>
-          )}
-        </div>
+      {/* Footer Submit */}
+      <div className="flex justify-end pt-2">
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-3 text-sm font-bold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer"
         >
           <Save className="h-4 w-4" />
-          {isPending
-            ? "Menyimpan Transaksi..."
-            : "Simpan Penerimaan Barang"}
+          {isPending ? "Menyimpan Transaksi..." : "Simpan Transaksi Penerimaan"}
         </button>
       </div>
     </form>
