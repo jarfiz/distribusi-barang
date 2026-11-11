@@ -1,10 +1,27 @@
 import "dotenv/config";
-import { seedDatabase, isUsingNeonOrExternalPostgres } from "./index";
+import {
+  seedDatabase,
+  clearSeedAndTransactionData,
+  isUsingNeonOrExternalPostgres,
+} from "./index";
 
 async function main() {
   const mode = isUsingNeonOrExternalPostgres()
     ? "Neon / External PostgreSQL (DATABASE_URL)"
     : "Local PGlite PostgreSQL Fallback (./.pgdata)";
+
+  const isClear = process.argv.includes("--clear");
+
+  if (isClear) {
+    console.log(
+      `🧹 Mengosongkan data contoh SI-BMD ALE untuk penggunaan resmi pada [${mode}]...`
+    );
+    await clearSeedAndTransactionData();
+    console.log(
+      "✅ Data contoh berhasil dikosongkan! Buku kerja bersih (0 barang) dan siap digunakan secara resmi."
+    );
+    process.exit(0);
+  }
 
   console.log(`🌱 Menjalankan seeding database SI-BMD ALE pada [${mode}]...`);
   await seedDatabase(true);
