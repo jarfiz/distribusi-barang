@@ -230,22 +230,22 @@ export function LoginForm() {
           </button>
         </form>
 
-        {/* Kotak Bantuan Akun Resmi Default (Memudahkan Bapak-Bapak Pengurus Barang) */}
-        <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 space-y-2.5">
+        {/* Kotak Bantuan Akun Resmi Default */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-xs sm:text-sm font-extrabold text-amber-950 flex items-center gap-1.5">
-              <KeyRound className="h-4 w-4 text-amber-800" />
+            <div className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <KeyRound className="h-4 w-4 text-emerald-700" />
               Akun Standar Pengurus Barang BRIDA:
             </div>
             <button
               type="button"
               onClick={fillDefaultCredentials}
-              className="rounded-lg bg-amber-600 px-3 py-1 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer"
+              className="rounded-lg border border-emerald-700 bg-white px-3 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-700 hover:text-white transition-colors cursor-pointer"
             >
               Isi Otomatis
             </button>
           </div>
-          <div className="text-xs sm:text-sm text-amber-900 space-y-0.5 font-mono">
+          <div className="text-xs sm:text-sm text-slate-700 space-y-0.5 font-mono">
             <div>
               Email: <strong>pengurusbarang@brida.sumselprov.go.id</strong>
             </div>

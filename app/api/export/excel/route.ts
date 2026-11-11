@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { getServerSession } from "@/lib/auth";
 import { getFullInventoryReport } from "@/lib/services/inventory";
 import { formatDateId } from "@/lib/utils";
 
@@ -71,6 +72,13 @@ function addKopDinas(
 }
 
 export async function GET(request: Request) {
+  const session = await getServerSession();
+  if (!session?.user) {
+    return new Response("Silakan login terlebih dahulu untuk mengunduh laporan.", {
+      status: 401,
+    });
+  }
+
   const { searchParams } = new URL(request.url);
   const semester = Number(searchParams.get("semester")) === 2 ? 2 : 1;
   const budgetYear = Number(searchParams.get("year")) || 2026;

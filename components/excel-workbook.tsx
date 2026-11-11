@@ -9,17 +9,12 @@ import {
   Trash2,
   Save,
   X,
-  Download,
   Check,
   Building2,
   Truck,
   FileText,
   Filter,
   RotateCcw,
-  ChevronDown,
-  ShieldCheck,
-  ArrowDownToLine,
-  ArrowUpFromLine,
 } from "lucide-react";
 import { toast } from "sonner";
 import type {
@@ -49,43 +44,43 @@ import { formatDateId, formatRupiah, formatNumber } from "@/lib/utils";
 const WORKBOOK_SHEETS = [
   {
     id: "utama",
-    shortTitle: "1. Tabel Kerja Utama (Input & Bagi)",
-    desc: "Tambah/Ubah Barang, Jumlah Masuk, & Pembagian ke Unit",
+    shortTitle: "1. Tabel Kerja Utama",
+    desc: "Input & Pembagian Barang per Unit",
   },
   {
     id: "terima",
-    shortTitle: "2. Sheet: Terima",
+    shortTitle: "2. Buku Terima",
     desc: "Buku Penerimaan Barang (Faktur & BAST)",
   },
   {
     id: "pembagian",
-    shortTitle: "3. Sheet: Pembagian TW 1",
+    shortTitle: "3. Pembagian TW 1",
     desc: "Rekap Pembagian Barang & Rupiah ke 3 Unit",
   },
   {
     id: "pengeluaran",
-    shortTitle: "4. Sheet: Pengeluaran 1 & 3",
+    shortTitle: "4. Buku Pengeluaran",
     desc: "Buku Pengeluaran Barang (SPPB per Unit)",
   },
   {
     id: "kartu-barang",
-    shortTitle: "5. Sheet: Kartu Brg",
+    shortTitle: "5. Kartu Barang",
     desc: "Kartu Kendali Stok Fisik Barang",
   },
   {
     id: "kartu-persediaan",
-    shortTitle: "6. Sheet: Kartu Sedia Brg",
+    shortTitle: "6. Kartu Persediaan",
     desc: "Kartu Persediaan Barang & Nilai Rupiah",
   },
   {
     id: "pakai-habis",
-    shortTitle: "7. Sheet: Bk Brg Pk Hbs",
+    shortTitle: "7. Buku Pakai Habis",
     desc: "Buku Barang Pakai Habis (Masuk & Keluar)",
   },
   {
     id: "master",
-    shortTitle: "8. Data CV, Unit & Reset",
-    desc: "Kelola CV, Unit Penerima, & Kosongkan Data Contoh",
+    shortTitle: "8. Data Master & Reset",
+    desc: "Kelola CV, Unit Kerja, & Reset Data",
   },
 ] as const;
 
@@ -132,6 +127,14 @@ export function ExcelWorkbook({
     window.addEventListener("si-bmd-select-sheet", handler);
     return () => window.removeEventListener("si-bmd-select-sheet", handler);
   }, []);
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("si-bmd-sync-state", {
+        detail: { sheetId: activeSheet, semester: report.semester },
+      })
+    );
+  }, [activeSheet, report.semester]);
 
   // State for Inline Row Editing / Adding in Main Table
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
@@ -406,108 +409,41 @@ export function ExcelWorkbook({
     WORKBOOK_SHEETS.find((s) => s.id === activeSheet) ?? WORKBOOK_SHEETS[0];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* =====================================================================
-          BANNER PORTAL INSTANSI PEMERINTAH MODERN (KOP E-GOV BRIDA SUMSEL)
-         ===================================================================== */}
-      <div className="no-print rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950 text-white p-5 sm:p-6 shadow-md">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-4">
-            <div className="hidden sm:flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-400">
-              <ShieldCheck className="h-8 w-8" />
-            </div>
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-2 rounded-full bg-amber-500/20 border border-amber-400/30 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-300">
-                <span>Portal E-BMD Pemerintah Provinsi Sumatera Selatan</span>
-                <span>•</span>
-                <span>
-                  Semester {report.semester === 1 ? "I" : "II"} TA{" "}
-                  {report.budgetYear}
-                </span>
-              </div>
-              <h1 className="text-lg sm:text-xl xl:text-2xl font-extrabold tracking-tight text-white">
-                {currentSheetMeta.shortTitle}
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-300">
-                {currentSheetMeta.desc} — Badan Riset dan Inovasi Daerah (BRIDA)
-                Provinsi Sumatera Selatan
-              </p>
-            </div>
-          </div>
-
-          {/* Quick Action & Dropdown Pilihan Lembar Kerja */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <select
-                value={activeSheet}
-                onChange={(e) => setActiveSheet(e.target.value as SheetId)}
-                aria-label="Pilih Lembar Kerja Buku BMD"
-                className="appearance-none rounded-xl border-2 border-amber-400/60 bg-slate-800/90 pl-4 pr-10 py-2.5 text-xs sm:text-sm font-extrabold text-amber-300 hover:border-amber-400 focus:outline-none cursor-pointer"
-              >
-                {WORKBOOK_SHEETS.map((s) => (
-                  <option
-                    key={s.id}
-                    value={s.id}
-                    className="bg-slate-900 text-white font-bold"
-                  >
-                    📂 {s.shortTitle}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-amber-300" />
-            </div>
-
-            <Link
-              href="/transaksi/masuk"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-sky-500 transition-colors"
-            >
-              <ArrowDownToLine className="h-4 w-4" />+ Faktur Masuk
-            </Link>
-
-            <Link
-              href="/transaksi/keluar"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2.5 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-amber-400 transition-colors"
-            >
-              <ArrowUpFromLine className="h-4 w-4" />+ SPPB Keluar
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* =====================================================================
-          BAGIAN 1: KARTU INDIKATOR KINERJA PERSEDIAAN (GAYA DASHBOARD E-GOV)
+          BAGIAN 1: RINGKASAN STOK & NILAI (4 KARTU SERAGAM & ELEGAN)
          ===================================================================== */}
       <div className="no-print grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-slate-200 border-l-4 border-l-blue-700 bg-white p-5 shadow-xs">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-blue-800">
-            1. Total Nilai Barang Masuk
+        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Total Nilai Barang Masuk
           </div>
-          <div className="mt-2 text-2xl xl:text-3xl font-extrabold text-slate-900">
+          <div className="mt-1.5 text-xl xl:text-2xl font-extrabold text-slate-900">
             {formatRupiah(report.metrics.totalIncomingValue)}
           </div>
-          <div className="mt-1.5 text-xs sm:text-sm font-medium text-slate-600">
-            {report.metrics.totalItemsCount} Jenis Barang (
+          <div className="mt-1 text-xs font-medium text-slate-500">
+            {report.metrics.totalItemsCount} jenis barang (
             {formatNumber(report.metrics.totalIncomingQty)} satuan)
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 border-l-4 border-l-amber-600 bg-white p-5 shadow-xs">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
-            2. Penyaluran BRIDA Sumsel
+        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Penyaluran BRIDA Sumsel
           </div>
-          <div className="mt-2 text-2xl xl:text-3xl font-extrabold text-slate-900">
+          <div className="mt-1.5 text-xl xl:text-2xl font-extrabold text-slate-900">
             {formatRupiah(report.metrics.bridaValue)}
           </div>
-          <div className="mt-1.5 text-xs sm:text-sm font-medium text-slate-600">
+          <div className="mt-1 text-xs font-medium text-slate-500">
             Kantor Induk BRIDA Provinsi Sumsel
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 border-l-4 border-l-emerald-700 bg-white p-5 shadow-xs">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
-            3. Penyaluran UPTB SSTP & KRS
+        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Penyaluran UPTB SSTP & KRS
           </div>
-          <div className="mt-2 text-base xl:text-lg font-extrabold text-slate-900">
+          <div className="mt-1.5 text-base xl:text-lg font-extrabold text-slate-900">
             SSTP: {formatRupiah(report.metrics.sstpValue)}
           </div>
           <div className="text-base xl:text-lg font-extrabold text-slate-900">
@@ -515,161 +451,174 @@ export function ExcelWorkbook({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 border-l-4 border-l-slate-800 bg-white p-5 shadow-xs">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-            4. Sisa Stok Gudang Aktif
+        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Sisa Stok Gudang Aktif
           </div>
-          <div className="mt-2 text-2xl xl:text-3xl font-extrabold text-emerald-700">
+          <div className="mt-1.5 text-xl xl:text-2xl font-extrabold text-emerald-700">
             {formatNumber(report.metrics.totalRemainingQty)} Satuan
           </div>
-          <div className="mt-1.5 text-xs sm:text-sm font-semibold text-slate-600">
-            Nilai Sisa: {formatRupiah(report.metrics.totalRemainingValue)}
+          <div className="mt-1 text-xs font-medium text-slate-500">
+            Nilai sisa: {formatRupiah(report.metrics.totalRemainingValue)}
           </div>
         </div>
       </div>
 
       {/* =====================================================================
-          BAGIAN 2: TAB SHEET CEPAT (TERINTEGRASI DENGAN SIDEBAR KIRI)
+          BAGIAN 2: LEMBAR KERJA WORKBOOK (NAVIGASI TAB RAPI & RINGKAS)
          ===================================================================== */}
-      <div className="no-print rounded-2xl border border-slate-300 bg-white p-3.5 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          {WORKBOOK_SHEETS.map((sheet) => {
-            const isActive = activeSheet === sheet.id;
-            return (
-              <button
-                key={sheet.id}
-                type="button"
-                onClick={() => setActiveSheet(sheet.id)}
-                className={`rounded-xl px-3.5 py-2 text-xs sm:text-sm font-extrabold transition-all cursor-pointer border ${
-                  isActive
-                    ? "border-slate-900 bg-slate-900 text-amber-400 shadow-xs"
-                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-400 hover:bg-slate-100"
-                }`}
-              >
-                {sheet.shortTitle}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
+        {/* Compact Tab Strip Header */}
+        <div className="no-print border-b border-slate-200 bg-slate-50/80 px-4 sm:px-6 pt-3.5 pb-3 space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h1 className="text-base sm:text-lg font-extrabold text-slate-900">
+                {currentSheetMeta.shortTitle}
+              </h1>
+              <p className="text-xs text-slate-500">
+                {currentSheetMeta.desc} • Semester{" "}
+                {report.semester === 1 ? "I" : "II"} Tahun {report.budgetYear}
+              </p>
+            </div>
+          </div>
 
-      {/* =====================================================================
-          ISI LEMBAR KERJA (WORKBOOK CONTENT)
-         ===================================================================== */}
-      <div className="rounded-2xl border-2 border-slate-300 bg-white p-5 sm:p-7 xl:p-9 shadow-sm">
-        {/* ===================================================================
-            SHEET 1: TABEL UTAMA (INPUT, EDIT LANGSUNG, & PEMBAGIAN BARANG)
-           =================================================================== */}
-        {activeSheet === "utama" && (
-          <div className="space-y-6">
-            {/* Banner Mode Data Contoh Referensi vs Mode Resmi */}
-            {isSeedReferenceLoaded && (
-              <div className="no-print rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
-                <div className="space-y-1">
-                  <div className="text-sm sm:text-base font-extrabold text-amber-950 flex items-center gap-2">
-                    📌 Saat Ini Menampilkan 18 Data Contoh (Referensi Buku Excel Semester I)
-                  </div>
-                  <p className="text-xs sm:text-sm text-amber-900">
-                    Data ini disediakan sebagai contoh referensi awal. Jika Bapak sudah paham cara penggunaannya dan ingin mulai memakai aplikasi secara resmi dari nol (tabel kosong), silakan klik tombol di samping:
-                  </p>
-                </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {WORKBOOK_SHEETS.map((sheet) => {
+              const isActive = activeSheet === sheet.id;
+              return (
                 <button
+                  key={sheet.id}
                   type="button"
-                  disabled={isPending}
-                  onClick={handleClearForOfficialUse}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-700 px-5 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-rose-800 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                  onClick={() => setActiveSheet(sheet.id)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                    isActive
+                      ? "bg-emerald-700 text-white shadow-2xs"
+                      : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 hover:text-slate-900"
+                  }`}
                 >
-                  <Trash2 className="h-4 w-4" />
-                  Kosongkan Data Contoh (Mulai Resmi)
+                  {sheet.shortTitle}
                 </button>
-              </div>
-            )}
+              );
+            })}
+          </div>
+        </div>
 
-            {/* Kotak Info Surat / Faktur Aktif */}
-            <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                    <FileText className="h-5 w-5 text-blue-700" />
-                    Data Surat Penerimaan (Faktur, BAST, & Surat Pesanan)
-                  </h3>
-                  {primaryReceipt ? (
-                    <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-1 text-sm text-slate-700">
-                      <div>
-                        Rekanan/CV:{" "}
-                        <strong className="text-slate-900">
-                          {report.master.vendors.find(
-                            (v) => v.id === primaryReceipt.vendorId
-                          )?.name ?? "CV. Sativa Jaya"}
-                        </strong>
-                      </div>
-                      <div>
-                        No. Faktur:{" "}
-                        <strong className="font-mono text-slate-900">
-                          {primaryReceipt.invoiceNo}
-                        </strong>{" "}
-                        ({formatDateId(primaryReceipt.invoiceDate)})
-                      </div>
-                      <div>
-                        No. BAST:{" "}
-                        <strong className="font-mono text-slate-900">
-                          {primaryReceipt.bastNo}
-                        </strong>{" "}
-                        ({formatDateId(primaryReceipt.bastDate)})
-                      </div>
-                      <div>
-                        No. SP:{" "}
-                        <strong className="font-mono text-slate-900">
-                          {primaryReceipt.orderNo ?? "-"}
-                        </strong>{" "}
-                        ({formatDateId(primaryReceipt.orderDate)})
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="mt-1 text-sm text-slate-600">
-                      Belum ada dokumen surat penerimaan aktif. Klik tombol{" "}
-                      <strong>&ldquo;Isi Nomor Surat / Faktur&rdquo;</strong> di
-                      samping atau langsung tambah barang baru di bawah.
-                    </p>
-                  )}
-                </div>
-
-                {!editingReceiptId && (
+        {/* =====================================================================
+            ISI LEMBAR KERJA (WORKBOOK CONTENT)
+           ===================================================================== */}
+        <div className="p-5 sm:p-6 xl:p-8">
+          {/* ===================================================================
+              SHEET 1: TABEL UTAMA (INPUT, EDIT LANGSUNG, & PEMBAGIAN BARANG)
+             =================================================================== */}
+          {activeSheet === "utama" && (
+            <div className="space-y-5">
+              {/* Banner Mode Data Contoh Referensi vs Mode Resmi */}
+              {isSeedReferenceLoaded && (
+                <div className="no-print rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs sm:text-sm text-slate-700">
+                    <strong className="text-slate-900">
+                      Mode Data Contoh (Referensi Excel Semester I):
+                    </strong>{" "}
+                    Anda dapat mengosongkan 18 contoh barang ini kapan saja untuk
+                    memulai pencatatan resmi dari nol.
+                  </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setEditingReceiptId(primaryReceipt?.id ?? "NEW");
-                      setReceiptForm({
-                        receiptId: primaryReceipt?.id ?? "NEW",
-                        receiptDate: toInputDate(primaryReceipt?.receiptDate),
-                        vendorId:
-                          primaryReceipt?.vendorId ??
-                          report.master.vendors[0]?.id ??
-                          "",
-                        invoiceNo:
-                          primaryReceipt?.invoiceNo ??
-                          `01/FAKTUR/BRIDA/${report.budgetYear}`,
-                        invoiceDate: toInputDate(primaryReceipt?.invoiceDate),
-                        bastNo:
-                          primaryReceipt?.bastNo ??
-                          `01/BA/STP/BRIDA/${report.budgetYear}`,
-                        bastDate: toInputDate(primaryReceipt?.bastDate),
-                        orderNo:
-                          primaryReceipt?.orderNo ??
-                          `01/PES/BRIDA/${report.budgetYear}`,
-                        orderDate: toInputDate(primaryReceipt?.orderDate),
-                        notes: primaryReceipt?.notes ?? "",
-                      });
-                    }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800 cursor-pointer shrink-0"
+                    disabled={isPending}
+                    onClick={handleClearForOfficialUse}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                   >
-                    <Pencil className="h-4 w-4" />
-                    {primaryReceipt
-                      ? "Ubah Nomor Surat / Faktur"
-                      : "Isi Nomor Surat / Faktur"}
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Kosongkan Data (Mulai Resmi)
                   </button>
-                )}
-              </div>
+                </div>
+              )}
+
+              {/* Kotak Info Surat / Faktur Aktif */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                      <FileText className="h-4 w-4 text-emerald-700" />
+                      Data Surat Penerimaan (Faktur, BAST, & Surat Pesanan)
+                    </h3>
+                    {primaryReceipt ? (
+                      <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-1 text-xs sm:text-sm text-slate-600">
+                        <div>
+                          Rekanan/CV:{" "}
+                          <strong className="text-slate-900">
+                            {report.master.vendors.find(
+                              (v) => v.id === primaryReceipt.vendorId
+                            )?.name ?? "CV. Sativa Jaya"}
+                          </strong>
+                        </div>
+                        <div>
+                          No. Faktur:{" "}
+                          <strong className="font-mono text-slate-900">
+                            {primaryReceipt.invoiceNo}
+                          </strong>{" "}
+                          ({formatDateId(primaryReceipt.invoiceDate)})
+                        </div>
+                        <div>
+                          No. BAST:{" "}
+                          <strong className="font-mono text-slate-900">
+                            {primaryReceipt.bastNo}
+                          </strong>{" "}
+                          ({formatDateId(primaryReceipt.bastDate)})
+                        </div>
+                        <div>
+                          No. SP:{" "}
+                          <strong className="font-mono text-slate-900">
+                            {primaryReceipt.orderNo ?? "-"}
+                          </strong>{" "}
+                          ({formatDateId(primaryReceipt.orderDate)})
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-xs sm:text-sm text-slate-600">
+                        Belum ada dokumen surat penerimaan aktif. Klik tombol{" "}
+                        <strong>&ldquo;Isi Nomor Surat / Faktur&rdquo;</strong> di
+                        samping atau langsung tambah barang baru di bawah.
+                      </p>
+                    )}
+                  </div>
+
+                  {!editingReceiptId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingReceiptId(primaryReceipt?.id ?? "NEW");
+                        setReceiptForm({
+                          receiptId: primaryReceipt?.id ?? "NEW",
+                          receiptDate: toInputDate(primaryReceipt?.receiptDate),
+                          vendorId:
+                            primaryReceipt?.vendorId ??
+                            report.master.vendors[0]?.id ??
+                            "",
+                          invoiceNo:
+                            primaryReceipt?.invoiceNo ??
+                            `01/FAKTUR/BRIDA/${report.budgetYear}`,
+                          invoiceDate: toInputDate(primaryReceipt?.invoiceDate),
+                          bastNo:
+                            primaryReceipt?.bastNo ??
+                            `01/BA/STP/BRIDA/${report.budgetYear}`,
+                          bastDate: toInputDate(primaryReceipt?.bastDate),
+                          orderNo:
+                            primaryReceipt?.orderNo ??
+                            `01/PES/BRIDA/${report.budgetYear}`,
+                          orderDate: toInputDate(primaryReceipt?.orderDate),
+                          notes: primaryReceipt?.notes ?? "",
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-800 hover:bg-slate-100 cursor-pointer shrink-0"
+                    >
+                      <Pencil className="h-3.5 w-3.5 text-slate-600" />
+                      {primaryReceipt
+                        ? "Ubah Nomor Surat"
+                        : "Isi Nomor Surat"}
+                    </button>
+                  )}
+                </div>
 
               {/* Form Edit Surat jika tombol Ubah diklik */}
               {editingReceiptId && (
@@ -833,50 +782,46 @@ export function ExcelWorkbook({
             {/* Header Tabel Utama + Tombol Tambah Barang */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
                   DAFTAR BARANG MASUK & PEMBAGIAN KE UNIT KERJA
                 </h2>
-                <p className="text-sm text-slate-600">
-                  Klik tombol{" "}
-                  <span className="inline-block rounded bg-blue-100 px-2 py-0.5 font-bold text-blue-800">
-                    ✏️ Ubah
-                  </span>{" "}
-                  di sebelah kanan barang untuk mengganti nama, harga, jumlah
-                  masuk, atau jumlah pembagian.
+                <p className="text-xs sm:text-sm text-slate-500">
+                  Klik tombol <strong>Ubah</strong> di kolom kanan untuk
+                  mengganti nama, harga, jumlah masuk, atau pembagian unit.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={startAddNewRow}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-800 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white shadow-2xs hover:bg-emerald-800 transition-colors cursor-pointer"
                 >
-                  <Plus className="h-5 w-5" />
+                  <Plus className="h-4 w-4" />
                   Tambah Barang Baru
                 </button>
               </div>
             </div>
 
-            {/* Kotak Tambah Barang Baru (Muncul saat tombol "+ Tambah Barang Baru" diklik) */}
+            {/* Kotak Tambah Barang Baru */}
             {isAddingNewRow && (
-              <div className="rounded-2xl border-2 border-emerald-600 bg-emerald-50/70 p-5 space-y-4 shadow-sm">
-                <div className="flex items-center justify-between border-b border-emerald-200 pb-2">
-                  <h3 className="text-base font-extrabold text-emerald-950 flex items-center gap-2">
-                    <Plus className="h-5 w-5 text-emerald-700" />
-                    Tambah Baris Barang Baru ke Buku Excel
+              <div className="rounded-xl border border-emerald-600 bg-slate-50 p-5 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                    <Plus className="h-4 w-4 text-emerald-700" />
+                    Tambah Baris Barang Baru
                   </h3>
                   <button
                     type="button"
                     onClick={() => setIsAddingNewRow(false)}
-                    className="text-sm font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+                    className="text-xs sm:text-sm font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
                   >
-                    ✕ Tutup
+                    Tutup
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
                   <div className="sm:col-span-2">
-                    <label className="font-bold text-slate-800 block mb-1">
+                    <label className="font-semibold text-slate-700 block mb-1">
                       Nama Barang:
                     </label>
                     <input
@@ -886,11 +831,11 @@ export function ExcelWorkbook({
                       onChange={(e) =>
                         setRowForm({ ...rowForm, name: e.target.value })
                       }
-                      className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 text-base font-semibold"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base font-semibold focus:border-emerald-700 focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-slate-800 block mb-1">
+                    <label className="font-semibold text-slate-700 block mb-1">
                       Merek / Ukuran:
                     </label>
                     <input
@@ -903,11 +848,11 @@ export function ExcelWorkbook({
                           specification: e.target.value,
                         })
                       }
-                      className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 text-base"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base focus:border-emerald-700 focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-slate-800 block mb-1">
+                    <label className="font-semibold text-slate-700 block mb-1">
                       Satuan Ukuran:
                     </label>
                     <select
@@ -915,7 +860,7 @@ export function ExcelWorkbook({
                       onChange={(e) =>
                         setRowForm({ ...rowForm, unit: e.target.value })
                       }
-                      className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 text-base font-semibold"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base font-semibold focus:border-emerald-700 focus:outline-none"
                     >
                       {UNIT_OPTIONS.map((u) => (
                         <option key={u} value={u}>
@@ -926,7 +871,7 @@ export function ExcelWorkbook({
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-800 block mb-1">
+                    <label className="font-semibold text-slate-700 block mb-1">
                       Harga Satuan (Rp):
                     </label>
                     <input
@@ -940,11 +885,11 @@ export function ExcelWorkbook({
                           unitPrice: Number(e.target.value),
                         })
                       }
-                      className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-2 text-base font-mono font-bold"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base font-mono font-bold focus:border-emerald-700 focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-blue-900 block mb-1">
+                    <label className="font-semibold text-slate-700 block mb-1">
                       Jumlah Barang Masuk:
                     </label>
                     <input
@@ -957,11 +902,11 @@ export function ExcelWorkbook({
                           incomingQty: Number(e.target.value),
                         })
                       }
-                      className="w-full rounded-lg border-2 border-blue-400 bg-blue-50 px-3 py-2 text-base font-bold text-blue-950"
+                      className="w-full rounded-lg border border-emerald-600 bg-white px-3 py-2 text-sm sm:text-base font-bold text-slate-900 focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-amber-900 block mb-1">
+                    <label className="font-semibold text-slate-700 block mb-1">
                       Dibagi ke BRIDA:
                     </label>
                     <input
@@ -974,12 +919,12 @@ export function ExcelWorkbook({
                           qtyBrida: Number(e.target.value),
                         })
                       }
-                      className="w-full rounded-lg border-2 border-amber-400 bg-white px-3 py-2 text-base font-bold"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base font-bold focus:border-emerald-700 focus:outline-none"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="font-bold text-amber-900 block mb-1">
+                      <label className="font-semibold text-slate-700 block mb-1">
                         Ke SSTP:
                       </label>
                       <input
@@ -992,11 +937,11 @@ export function ExcelWorkbook({
                             qtySstp: Number(e.target.value),
                           })
                         }
-                        className="w-full rounded-lg border-2 border-amber-400 bg-white px-3 py-2 text-base font-bold"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base font-bold focus:border-emerald-700 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="font-bold text-amber-900 block mb-1">
+                      <label className="font-semibold text-slate-700 block mb-1">
                         Ke KRS:
                       </label>
                       <input
@@ -1009,20 +954,20 @@ export function ExcelWorkbook({
                             qtyKrs: Number(e.target.value),
                           })
                         }
-                        className="w-full rounded-lg border-2 border-amber-400 bg-white px-3 py-2 text-base font-bold"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:text-base font-bold focus:border-emerald-700 focus:outline-none"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2">
-                  <div className="text-sm font-bold text-slate-700">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200">
+                  <div className="text-sm font-semibold text-slate-700">
                     Total Harga Masuk:{" "}
-                    <span className="text-emerald-800 font-mono text-base">
+                    <span className="text-emerald-700 font-mono font-bold">
                       {formatRupiah(rowForm.incomingQty * rowForm.unitPrice)}
                     </span>{" "}
                     • Sisa Stok:{" "}
-                    <span className="font-extrabold">
+                    <span className="font-bold text-slate-900">
                       {rowForm.incomingQty -
                         (rowForm.qtyBrida + rowForm.qtySstp + rowForm.qtyKrs)}{" "}
                       {rowForm.unit}
@@ -1032,7 +977,7 @@ export function ExcelWorkbook({
                     <button
                       type="button"
                       onClick={() => setIsAddingNewRow(false)}
-                      className="rounded-xl border-2 border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
                     >
                       Batal
                     </button>
@@ -1040,7 +985,7 @@ export function ExcelWorkbook({
                       type="button"
                       disabled={isPending}
                       onClick={() => handleSaveRow(undefined)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-800 cursor-pointer"
+                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 cursor-pointer"
                     >
                       <Save className="h-4 w-4" />
                       Simpan Barang Baru
@@ -1050,118 +995,118 @@ export function ExcelWorkbook({
               </div>
             )}
 
-            {/* TABEL EXCEL INTERAKTIF 18 BARANG */}
-            <div className="overflow-x-auto rounded-2xl border-2 border-slate-800 shadow-xs">
-              <table className="w-full min-w-[1180px] border-collapse text-sm xl:text-base">
+            {/* TABEL EXCEL INTERAKTIF UTAMA */}
+            <div className="overflow-x-auto rounded-xl border border-slate-300">
+              <table className="w-full min-w-[1120px] border-collapse text-sm">
                 <thead>
-                  <tr className="bg-emerald-800 text-white font-bold text-center">
+                  <tr className="bg-slate-800 text-white font-semibold text-center text-xs sm:text-sm">
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-3 py-3.5 w-14"
+                      className="border border-slate-700 px-3 py-3 w-12"
                     >
                       No
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-4 py-3.5 text-left min-w-[240px]"
+                      className="border border-slate-700 px-4 py-3 text-left min-w-[230px]"
                     >
                       Nama Barang
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-4 py-3.5 min-w-[140px]"
+                      className="border border-slate-700 px-3 py-3 min-w-[130px]"
                     >
                       Merek / Ukuran
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-3 py-3.5 w-24"
+                      className="border border-slate-700 px-3 py-3 w-20"
                     >
                       Satuan
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-4 py-3.5 bg-blue-900 w-32"
+                      className="border border-slate-700 px-3 py-3 w-28"
                     >
-                      Barang Masuk
+                      Masuk
                     </th>
                     <th
                       colSpan={3}
-                      className="border border-slate-600 px-4 py-2 bg-amber-700"
+                      className="border border-slate-700 px-3 py-2"
                     >
-                      Pembagian Barang Keluar per Unit Kerja
+                      Pembagian Keluar per Unit Kerja
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-3 py-3.5 bg-emerald-950 w-28"
+                      className="border border-slate-700 px-3 py-3 w-24"
                     >
-                      Sisa Stok
+                      Sisa
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-4 py-3.5 text-right min-w-[150px]"
+                      className="border border-slate-700 px-4 py-3 text-right min-w-[140px]"
                     >
                       Harga Satuan (Rp)
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-600 px-4 py-3.5 text-right min-w-[165px]"
+                      className="border border-slate-700 px-4 py-3 text-right min-w-[155px]"
                     >
                       Jumlah Harga (Rp)
                     </th>
                     <th
                       rowSpan={2}
-                      className="no-print border border-slate-600 px-4 py-3.5 w-52"
+                      className="no-print border border-slate-700 px-3 py-3 w-44"
                     >
-                      Tombol Ubah / Hapus
+                      Aksi
                     </th>
                   </tr>
-                  <tr className="bg-amber-600 text-white font-bold text-center text-xs xl:text-sm">
-                    <th className="border border-slate-600 px-3 py-2 w-28">
-                      BRIDA Sumsel
+                  <tr className="bg-slate-700 text-slate-100 font-semibold text-center text-xs">
+                    <th className="border border-slate-600 px-2.5 py-2 w-24">
+                      BRIDA
                     </th>
-                    <th className="border border-slate-600 px-3 py-2 w-28">
+                    <th className="border border-slate-600 px-2.5 py-2 w-24">
                       UPTB SSTP
                     </th>
-                    <th className="border border-slate-600 px-3 py-2 w-28">
+                    <th className="border border-slate-600 px-2.5 py-2 w-24">
                       UPTB KRS
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-300">
+                <tbody className="divide-y divide-slate-200">
                   {report.stockSummaries.length === 0 && (
                     <tr>
                       <td
                         colSpan={12}
-                        className="border border-slate-300 px-6 py-12 text-center bg-emerald-50/40"
+                        className="border border-slate-200 px-6 py-12 text-center bg-slate-50/60"
                       >
                         <div className="mx-auto max-w-xl space-y-3">
-                          <div className="text-lg font-extrabold text-emerald-950">
-                            ✅ Buku Kerja Bersih & Siap Digunakan Secara Resmi
+                          <div className="text-base sm:text-lg font-bold text-slate-900">
+                            Buku Kerja Bersih & Siap Digunakan Secara Resmi
                           </div>
-                          <p className="text-sm text-slate-700">
-                            Seluruh data contoh/referensi telah dikosongkan. Bapak
-                            dapat mulai mencatat data barang resmi dengan klik tombol{" "}
-                            <strong>&ldquo;+ Tambah Barang Baru&rdquo;</strong> di
-                            bawah ini:
+                          <p className="text-sm text-slate-600">
+                            Seluruh data contoh/referensi telah dikosongkan.
+                            Klik tombol{" "}
+                            <strong>&ldquo;Tambah Barang Baru&rdquo;</strong>{" "}
+                            untuk mulai mencatat persediaan resmi.
                           </p>
                           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                             <button
                               type="button"
                               onClick={startAddNewRow}
-                              className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-800 cursor-pointer"
+                              className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 cursor-pointer"
                             >
-                              <Plus className="h-5 w-5" />
+                              <Plus className="h-4 w-4" />
                               Tambah Barang Resmi Pertama
                             </button>
                             <button
                               type="button"
                               disabled={isPending}
                               onClick={handleLoadReferenceData}
-                              className="inline-flex items-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-4 py-3 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
                             >
                               <RotateCcw className="h-4 w-4" />
-                              Tampilkan Kembali 18 Data Contoh (Referensi)
+                              Muat 18 Data Contoh (Referensi)
                             </button>
                           </div>
                         </div>
@@ -1183,22 +1128,22 @@ export function ExcelWorkbook({
                       return (
                         <tr
                           key={item.itemId}
-                          className="bg-amber-50/90 border-2 border-blue-600"
+                          className="bg-emerald-50/60 border-y-2 border-emerald-600"
                         >
-                          <td className="border border-slate-400 px-2 py-2.5 text-center font-extrabold">
+                          <td className="border border-slate-300 px-2 py-2.5 text-center font-bold text-slate-700">
                             {item.sortOrder}
                           </td>
-                          <td className="border border-slate-400 px-2 py-2">
+                          <td className="border border-slate-300 px-2 py-2">
                             <input
                               type="text"
                               value={rowForm.name}
                               onChange={(e) =>
                                 setRowForm({ ...rowForm, name: e.target.value })
                               }
-                              className="w-full rounded-lg border-2 border-blue-500 bg-white px-2.5 py-1.5 font-bold text-slate-900"
+                              className="w-full rounded-md border border-emerald-600 bg-white px-2.5 py-1.5 font-semibold text-slate-900 focus:outline-none"
                             />
                           </td>
-                          <td className="border border-slate-400 px-2 py-2">
+                          <td className="border border-slate-300 px-2 py-2">
                             <input
                               type="text"
                               value={rowForm.specification}
@@ -1208,16 +1153,16 @@ export function ExcelWorkbook({
                                   specification: e.target.value,
                                 })
                               }
-                              className="w-full rounded-lg border-2 border-blue-500 bg-white px-2.5 py-1.5 text-slate-900"
+                              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-emerald-600 focus:outline-none"
                             />
                           </td>
-                          <td className="border border-slate-400 px-2 py-2">
+                          <td className="border border-slate-300 px-2 py-2">
                             <select
                               value={rowForm.unit}
                               onChange={(e) =>
                                 setRowForm({ ...rowForm, unit: e.target.value })
                               }
-                              className="w-full rounded-lg border-2 border-blue-500 bg-white px-2 py-1.5 font-semibold"
+                              className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 font-medium"
                             >
                               {UNIT_OPTIONS.map((u) => (
                                 <option key={u} value={u}>
@@ -1226,7 +1171,7 @@ export function ExcelWorkbook({
                               ))}
                             </select>
                           </td>
-                          <td className="border border-slate-400 px-2 py-2 bg-blue-50">
+                          <td className="border border-slate-300 px-2 py-2">
                             <input
                               type="number"
                               min={0}
@@ -1237,10 +1182,10 @@ export function ExcelWorkbook({
                                   incomingQty: Number(e.target.value),
                                 })
                               }
-                              className="w-20 rounded-lg border-2 border-blue-600 bg-white px-2 py-1.5 text-center font-extrabold text-blue-900"
+                              className="w-20 rounded-md border border-emerald-600 bg-white px-2 py-1.5 text-center font-bold text-slate-900"
                             />
                           </td>
-                          <td className="border border-slate-400 px-2 py-2 bg-amber-100/50">
+                          <td className="border border-slate-300 px-2 py-2">
                             <input
                               type="number"
                               min={0}
@@ -1251,10 +1196,10 @@ export function ExcelWorkbook({
                                   qtyBrida: Number(e.target.value),
                                 })
                               }
-                              className="w-16 rounded-lg border-2 border-amber-500 bg-white px-2 py-1.5 text-center font-bold"
+                              className="w-16 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-center font-semibold"
                             />
                           </td>
-                          <td className="border border-slate-400 px-2 py-2 bg-amber-100/50">
+                          <td className="border border-slate-300 px-2 py-2">
                             <input
                               type="number"
                               min={0}
@@ -1265,10 +1210,10 @@ export function ExcelWorkbook({
                                   qtySstp: Number(e.target.value),
                                 })
                               }
-                              className="w-16 rounded-lg border-2 border-amber-500 bg-white px-2 py-1.5 text-center font-bold"
+                              className="w-16 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-center font-semibold"
                             />
                           </td>
-                          <td className="border border-slate-400 px-2 py-2 bg-amber-100/50">
+                          <td className="border border-slate-300 px-2 py-2">
                             <input
                               type="number"
                               min={0}
@@ -1279,19 +1224,19 @@ export function ExcelWorkbook({
                                   qtyKrs: Number(e.target.value),
                                 })
                               }
-                              className="w-16 rounded-lg border-2 border-amber-500 bg-white px-2 py-1.5 text-center font-bold"
+                              className="w-16 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-center font-semibold"
                             />
                           </td>
                           <td
-                            className={`border border-slate-400 px-2 py-2 text-center font-extrabold ${
+                            className={`border border-slate-300 px-2 py-2 text-center font-bold ${
                               editRemaining < 0
-                                ? "bg-rose-200 text-rose-800"
-                                : "bg-emerald-50 text-emerald-900"
+                                ? "bg-rose-100 text-rose-800"
+                                : "text-emerald-800"
                             }`}
                           >
                             {editRemaining}
                           </td>
-                          <td className="border border-slate-400 px-2 py-2">
+                          <td className="border border-slate-300 px-2 py-2">
                             <input
                               type="number"
                               min={0}
@@ -1303,27 +1248,27 @@ export function ExcelWorkbook({
                                   unitPrice: Number(e.target.value),
                                 })
                               }
-                              className="w-28 rounded-lg border-2 border-blue-500 bg-white px-2 py-1.5 text-right font-mono font-bold"
+                              className="w-28 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-right font-mono font-semibold"
                             />
                           </td>
-                          <td className="border border-slate-400 px-3 py-2 text-right font-mono font-extrabold text-slate-900">
+                          <td className="border border-slate-300 px-3 py-2 text-right font-mono font-bold text-slate-900">
                             {formatRupiah(editTotalRp, false)}
                           </td>
-                          <td className="no-print border border-slate-400 px-2 py-2 text-center">
+                          <td className="no-print border border-slate-300 px-2 py-2 text-center">
                             <div className="flex items-center justify-center gap-1.5">
                               <button
                                 type="button"
                                 disabled={isPending}
                                 onClick={() => handleSaveRow(item.itemId)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-800 cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 cursor-pointer"
                               >
-                                <Check className="h-4 w-4" />
+                                <Check className="h-3.5 w-3.5" />
                                 Simpan
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setEditingItemId(null)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-400 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
                               >
                                 Batal
                               </button>
@@ -1336,66 +1281,66 @@ export function ExcelWorkbook({
                     return (
                       <tr
                         key={item.itemId}
-                        className="hover:bg-emerald-50/40 transition-colors"
+                        className="bg-white even:bg-slate-50/60 hover:bg-emerald-50/40 transition-colors"
                       >
-                        <td className="border border-slate-300 px-3 py-3.5 text-center font-bold text-slate-600">
+                        <td className="border border-slate-200 px-3 py-3 text-center font-semibold text-slate-500">
                           {item.sortOrder}
                         </td>
-                        <td className="border border-slate-300 px-4 py-3.5 font-bold text-slate-900">
+                        <td className="border border-slate-200 px-4 py-3 font-semibold text-slate-900">
                           {item.name}
                         </td>
-                        <td className="border border-slate-300 px-4 py-3.5 text-center text-slate-700">
+                        <td className="border border-slate-200 px-3 py-3 text-center text-slate-600">
                           {item.specification}
                         </td>
-                        <td className="border border-slate-300 px-3 py-3.5 text-center font-medium text-slate-700">
+                        <td className="border border-slate-200 px-3 py-3 text-center text-slate-600">
                           {item.unit}
                         </td>
-                        <td className="border border-slate-300 px-4 py-3.5 text-center font-extrabold text-blue-800 bg-blue-50/40 text-base xl:text-lg">
+                        <td className="border border-slate-200 px-3 py-3 text-center font-bold text-slate-900">
                           {item.incomingQty}
                         </td>
-                        <td className="border border-slate-300 px-3 py-3.5 text-center font-bold text-slate-900 bg-amber-50/30 text-base xl:text-lg">
+                        <td className="border border-slate-200 px-3 py-3 text-center font-semibold text-slate-800">
                           {item.qtyBrida}
                         </td>
-                        <td className="border border-slate-300 px-3 py-3.5 text-center font-bold text-slate-900 bg-amber-50/30 text-base xl:text-lg">
+                        <td className="border border-slate-200 px-3 py-3 text-center font-semibold text-slate-800">
                           {item.qtySstp}
                         </td>
-                        <td className="border border-slate-300 px-3 py-3.5 text-center font-bold text-slate-900 bg-amber-50/30 text-base xl:text-lg">
+                        <td className="border border-slate-200 px-3 py-3 text-center font-semibold text-slate-800">
                           {item.qtyKrs}
                         </td>
-                        <td className="border border-slate-300 px-3 py-3.5 text-center bg-emerald-50/40">
+                        <td className="border border-slate-200 px-3 py-3 text-center">
                           <span
-                            className={`inline-block rounded-lg px-3 py-1 text-sm xl:text-base font-extrabold ${
+                            className={`inline-block rounded-md px-2.5 py-0.5 text-xs sm:text-sm font-bold ${
                               item.remainingQty > 0
-                                ? "bg-emerald-100 text-emerald-900"
-                                : "bg-slate-200 text-slate-700"
+                                ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                : "bg-slate-100 text-slate-600"
                             }`}
                           >
                             {item.remainingQty}
                           </span>
                         </td>
-                        <td className="border border-slate-300 px-4 py-3.5 text-right font-mono font-semibold text-slate-800">
+                        <td className="border border-slate-200 px-4 py-3 text-right font-mono text-slate-700">
                           {formatRupiah(item.unitPrice, false)}
                         </td>
-                        <td className="border border-slate-300 px-4 py-3.5 text-right font-mono font-extrabold text-slate-900">
+                        <td className="border border-slate-200 px-4 py-3 text-right font-mono font-bold text-slate-900">
                           {formatRupiah(item.incomingValue, false)}
                         </td>
-                        <td className="no-print border border-slate-300 px-3 py-3 text-center">
-                          <div className="flex items-center justify-center gap-2">
+                        <td className="no-print border border-slate-200 px-3 py-2.5 text-center">
+                          <div className="flex items-center justify-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => startEditRow(item)}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs xl:text-sm font-bold text-white hover:bg-blue-700 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-emerald-700 hover:bg-emerald-700 hover:text-white transition-colors cursor-pointer"
                             >
-                              <Pencil className="h-4 w-4" />
+                              <Pencil className="h-3.5 w-3.5" />
                               Ubah
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteItem(item)}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-100 px-3 py-2 text-xs xl:text-sm font-bold text-rose-700 hover:bg-rose-200 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer"
                               title="Hapus Barang"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-3.5 w-3.5" />
                               Hapus
                             </button>
                           </div>
@@ -1405,17 +1350,17 @@ export function ExcelWorkbook({
                   })}
                 </tbody>
                 <tfoot>
-                  <tr className="bg-slate-900 text-white font-extrabold text-sm">
+                  <tr className="bg-slate-100 text-slate-900 font-extrabold text-sm border-t-2 border-slate-300">
                     <td
                       colSpan={4}
-                      className="border border-slate-700 px-4 py-3 text-right uppercase"
+                      className="border border-slate-300 px-4 py-3 text-right uppercase text-xs tracking-wider"
                     >
                       Jumlah Total Keseluruhan
                     </td>
-                    <td className="border border-slate-700 px-3 py-3 text-center text-base">
+                    <td className="border border-slate-300 px-3 py-3 text-center">
                       {formatNumber(report.metrics.totalIncomingQty)}
                     </td>
-                    <td className="border border-slate-700 px-2.5 py-3 text-center text-base">
+                    <td className="border border-slate-300 px-2.5 py-3 text-center">
                       {formatNumber(
                         report.stockSummaries.reduce(
                           (s, i) => s + i.qtyBrida,
@@ -1423,24 +1368,24 @@ export function ExcelWorkbook({
                         )
                       )}
                     </td>
-                    <td className="border border-slate-700 px-2.5 py-3 text-center text-base">
+                    <td className="border border-slate-300 px-2.5 py-3 text-center">
                       {formatNumber(
                         report.stockSummaries.reduce((s, i) => s + i.qtySstp, 0)
                       )}
                     </td>
-                    <td className="border border-slate-700 px-2.5 py-3 text-center text-base">
+                    <td className="border border-slate-300 px-2.5 py-3 text-center">
                       {formatNumber(
                         report.stockSummaries.reduce((s, i) => s + i.qtyKrs, 0)
                       )}
                     </td>
-                    <td className="border border-slate-700 px-2.5 py-3 text-center text-base text-emerald-300">
+                    <td className="border border-slate-300 px-2.5 py-3 text-center text-emerald-700">
                       {formatNumber(report.metrics.totalRemainingQty)}
                     </td>
-                    <td className="border border-slate-700 px-3 py-3" />
-                    <td className="border border-slate-700 px-3 py-3 text-right font-mono text-base text-amber-300">
+                    <td className="border border-slate-300 px-3 py-3" />
+                    <td className="border border-slate-300 px-4 py-3 text-right font-mono text-emerald-800">
                       {formatRupiah(report.metrics.totalIncomingValue)}
                     </td>
-                    <td className="no-print border border-slate-700" />
+                    <td className="no-print border border-slate-300" />
                   </tr>
                 </tfoot>
               </table>
@@ -1453,22 +1398,22 @@ export function ExcelWorkbook({
            =================================================================== */}
         {activeSheet === "terima" && (
           <div className="space-y-4">
-            <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-blue-50 border border-blue-200 rounded-xl p-4">
+            <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
               <div>
-                <h3 className="text-base font-extrabold text-blue-950">
-                  Sheet 2: Buku Penerimaan Barang (Format Dinas)
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                  Buku Penerimaan Barang (Format Dinas)
                 </h3>
-                <p className="text-xs sm:text-sm text-blue-800">
-                  Bapak dapat mengubah Kuantitas & Harga langsung di tabel ini,
-                  atau menambah Faktur Penerimaan baru.
+                <p className="text-xs sm:text-sm text-slate-600">
+                  Ubah Kuantitas & Harga langsung di tabel ini, atau buat Faktur
+                  Penerimaan baru.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <Link
                   href="/transaksi/masuk"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-800 transition-colors"
                 >
-                  <Plus className="h-4 w-4" />+ Buat Faktur Penerimaan Baru
+                  <Plus className="h-4 w-4" />+ Buat Faktur Baru
                 </Link>
               </div>
             </div>
@@ -1642,9 +1587,9 @@ export function ExcelWorkbook({
                                     unitPrice: row.unitPrice,
                                   });
                                 }}
-                                className="rounded bg-blue-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
+                                className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-emerald-700 hover:text-white hover:border-emerald-700 cursor-pointer"
                               >
-                                ✏️ Ubah
+                                Ubah
                               </button>
                               <button
                                 type="button"
@@ -1654,9 +1599,10 @@ export function ExcelWorkbook({
                                     row.itemName
                                   )
                                 }
-                                className="rounded bg-rose-100 px-2 py-1 text-xs font-bold text-rose-700 hover:bg-rose-200 cursor-pointer"
+                                className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 cursor-pointer"
+                                title="Hapus"
                               >
-                                🗑️
+                                Hapus
                               </button>
                             </div>
                           )}
@@ -1766,7 +1712,7 @@ export function ExcelWorkbook({
                     </th>
                     <th
                       colSpan={3}
-                      className="border border-slate-800 px-2 py-1.5 bg-amber-100"
+                      className="border border-slate-800 px-2 py-1.5 bg-slate-200"
                     >
                       PEMBAGIAN FISIK PER UNIT
                     </th>
@@ -1775,7 +1721,7 @@ export function ExcelWorkbook({
                     </th>
                     <th
                       rowSpan={2}
-                      className="border border-slate-800 px-2 py-2 bg-emerald-100"
+                      className="border border-slate-800 px-2 py-2 bg-slate-200"
                     >
                       SISA STOK
                     </th>
@@ -1787,7 +1733,7 @@ export function ExcelWorkbook({
                     </th>
                     <th
                       colSpan={3}
-                      className="border border-slate-800 px-2 py-1.5 bg-blue-100"
+                      className="border border-slate-800 px-2 py-1.5 bg-slate-200"
                     >
                       NILAI RUPIAH PER UNIT (Rp.)
                     </th>
@@ -1827,19 +1773,19 @@ export function ExcelWorkbook({
                       <td className="border border-slate-800 px-2 py-1.5 text-center">
                         {item.unit}
                       </td>
-                      <td className="border border-slate-800 px-2 py-1.5 text-center bg-amber-50/40 font-semibold">
+                      <td className="border border-slate-800 px-2 py-1.5 text-center font-semibold">
                         {item.qtyBrida}
                       </td>
-                      <td className="border border-slate-800 px-2 py-1.5 text-center bg-amber-50/40 font-semibold">
+                      <td className="border border-slate-800 px-2 py-1.5 text-center font-semibold">
                         {item.qtySstp}
                       </td>
-                      <td className="border border-slate-800 px-2 py-1.5 text-center bg-amber-50/40 font-semibold">
+                      <td className="border border-slate-800 px-2 py-1.5 text-center font-semibold">
                         {item.qtyKrs}
                       </td>
                       <td className="border border-slate-800 px-2 py-1.5 text-center font-bold">
                         {item.outgoingQty}
                       </td>
-                      <td className="border border-slate-800 px-2 py-1.5 text-center font-extrabold bg-emerald-50/40">
+                      <td className="border border-slate-800 px-2 py-1.5 text-center font-extrabold text-emerald-800">
                         {item.remainingQty}
                       </td>
                       <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">
@@ -1848,13 +1794,13 @@ export function ExcelWorkbook({
                       <td className="border border-slate-800 px-2 py-1.5 text-right font-mono font-bold">
                         {formatRupiah(item.incomingValue, false)}
                       </td>
-                      <td className="border border-slate-800 px-2 py-1.5 text-right font-mono bg-blue-50/30">
+                      <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">
                         {formatRupiah(item.valBrida, false)}
                       </td>
-                      <td className="border border-slate-800 px-2 py-1.5 text-right font-mono bg-blue-50/30">
+                      <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">
                         {formatRupiah(item.valSstp, false)}
                       </td>
-                      <td className="border border-slate-800 px-2 py-1.5 text-right font-mono bg-blue-50/30">
+                      <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">
                         {formatRupiah(item.valKrs, false)}
                       </td>
                       <td className="border border-slate-800 px-2 py-1.5 text-right font-mono font-bold">
@@ -1925,27 +1871,27 @@ export function ExcelWorkbook({
            =================================================================== */}
         {activeSheet === "pengeluaran" && (
           <div className="space-y-5">
-            <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50 border border-amber-200 rounded-xl p-4">
+            <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
               <div className="space-y-1">
-                <h3 className="text-base font-extrabold text-amber-950">
-                  Sheet 4: Buku Pengeluaran Barang (SPPB per Unit Kerja)
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                  Buku Pengeluaran Barang (SPPB per Unit Kerja)
                 </h3>
-                <label className="inline-flex items-center gap-2 text-sm font-semibold text-amber-900 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-600 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={hideZeroOutgoing}
                     onChange={(e) => setHideZeroOutgoing(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-400"
+                    className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-700"
                   />
                   Sembunyikan baris barang yang jumlah keluarnya 0
                 </label>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <Link
                   href="/transaksi/keluar"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-amber-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-800 transition-colors"
                 >
-                  <Plus className="h-4 w-4" />+ Buat SPPB Pengeluaran Baru
+                  <Plus className="h-4 w-4" />+ Buat SPPB Baru
                 </Link>
               </div>
             </div>
@@ -1955,16 +1901,16 @@ export function ExcelWorkbook({
               {report.outgoingGroups.map((g, idx) => (
                 <div
                   key={g.shipmentId}
-                  className="rounded-xl border border-slate-300 bg-slate-50 p-3.5 flex flex-col justify-between gap-2"
+                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-col justify-between gap-2"
                 >
                   <div>
-                    <div className="text-xs font-bold uppercase text-blue-800">
+                    <div className="text-xs font-bold uppercase text-emerald-800">
                       SPPB Unit {idx + 1}: {g.workUnitName}
                     </div>
                     <div className="text-sm font-mono font-bold text-slate-900 mt-0.5">
                       {g.sppbNo}
                     </div>
-                    <div className="text-xs text-slate-600">
+                    <div className="text-xs text-slate-500">
                       Tgl Keluar: {formatDateId(g.shipmentDate)} • Tgl Serah:{" "}
                       {formatDateId(g.deliveryDate)}
                     </div>
@@ -1985,9 +1931,9 @@ export function ExcelWorkbook({
                           notes: g.notes ?? "",
                         });
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-emerald-700 hover:text-white hover:border-emerald-700 transition-colors cursor-pointer"
                     >
-                      <Pencil className="h-3.5 w-3.5" /> Ubah No. SPPB / Tanggal
+                      <Pencil className="h-3.5 w-3.5" /> Ubah SPPB
                     </button>
                     {report.outgoingGroups.length > 1 && (
                       <button
@@ -2011,7 +1957,7 @@ export function ExcelWorkbook({
                             }
                           });
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg bg-rose-100 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-200 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -2023,8 +1969,8 @@ export function ExcelWorkbook({
 
             {/* Modal/Box Edit SPPB Header */}
             {editingShipmentId && (
-              <div className="no-print rounded-xl border-2 border-blue-600 bg-blue-50/60 p-4 space-y-3">
-                <div className="text-sm font-extrabold text-blue-950">
+              <div className="no-print rounded-xl border border-emerald-600 bg-slate-50 p-4 space-y-3">
+                <div className="text-sm font-bold text-slate-900">
                   Ubah Dokumen SPPB Pengeluaran Barang
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
@@ -2203,7 +2149,7 @@ export function ExcelWorkbook({
                           <td className="border border-slate-800 px-2 py-1.5 text-right font-mono font-bold">
                             {formatRupiah(row.totalPrice, false)}
                           </td>
-                          <td className="border border-slate-800 px-3 py-1.5 font-bold text-blue-900">
+                          <td className="border border-slate-800 px-3 py-1.5 font-semibold text-slate-900">
                             {rIdx === 0 ? group.workUnitFullName : ""}
                           </td>
                           <td className="border border-slate-800 px-2 py-1.5 text-center">
@@ -2214,7 +2160,7 @@ export function ExcelWorkbook({
                       .concat([
                         <tr
                           key={`${group.shipmentId}-sub`}
-                          className="bg-amber-100/80 font-extrabold text-slate-900"
+                          className="bg-slate-100 font-extrabold text-slate-900"
                         >
                           <td
                             colSpan={4}
@@ -2618,14 +2564,14 @@ export function ExcelWorkbook({
         {activeSheet === "master" && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* CRUD REKANAN / CV PENYEDIA */}
-            <div className="rounded-xl border-2 border-slate-300 p-5 space-y-4">
+            <div className="rounded-xl border border-slate-200 p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                    <Truck className="h-5 w-5 text-blue-700" />
+                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <Truck className="h-5 w-5 text-emerald-700" />
                     Daftar Rekanan / CV Penyedia Barang
                   </h3>
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-slate-500">
                     Tambah, ubah, atau hapus nama CV penyedia barang.
                   </p>
                 </div>
@@ -2633,10 +2579,10 @@ export function ExcelWorkbook({
 
               {/* Form Tambah / Edit Vendor */}
               <div className="rounded-xl bg-slate-50 p-4 border border-slate-200 space-y-3">
-                <div className="text-xs font-bold uppercase text-slate-700">
+                <div className="text-xs font-bold uppercase text-slate-600">
                   {editingVendorId
-                    ? "✏️ Ubah Data Rekanan"
-                    : "➕ Tambah Rekanan / CV Baru"}
+                    ? "Ubah Data Rekanan"
+                    : "Tambah Rekanan / CV Baru"}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                   <input
@@ -2646,7 +2592,7 @@ export function ExcelWorkbook({
                     onChange={(e) =>
                       setVendorForm({ ...vendorForm, name: e.target.value })
                     }
-                    className="rounded-lg border-2 border-slate-300 bg-white px-3 py-2 font-semibold"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold focus:border-emerald-700 focus:outline-none"
                   />
                   <input
                     type="text"
@@ -2655,7 +2601,7 @@ export function ExcelWorkbook({
                     onChange={(e) =>
                       setVendorForm({ ...vendorForm, address: e.target.value })
                     }
-                    className="rounded-lg border-2 border-slate-300 bg-white px-3 py-2"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 focus:border-emerald-700 focus:outline-none"
                   />
                 </div>
                 <div className="flex justify-end gap-2">
@@ -2702,7 +2648,7 @@ export function ExcelWorkbook({
                         }
                       });
                     }}
-                    className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-bold text-white hover:bg-blue-800 cursor-pointer"
+                    className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800 cursor-pointer"
                   >
                     {editingVendorId ? "Simpan Perubahan CV" : "+ Simpan CV Baru"}
                   </button>
@@ -2736,9 +2682,9 @@ export function ExcelWorkbook({
                             phone: v.phone ?? "-",
                           });
                         }}
-                        className="rounded-lg bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-200 cursor-pointer"
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-emerald-700 hover:text-white hover:border-emerald-700 cursor-pointer"
                       >
-                        ✏️ Ubah
+                        Ubah
                       </button>
                       <button
                         type="button"
@@ -2755,9 +2701,9 @@ export function ExcelWorkbook({
                             }
                           });
                         }}
-                        className="rounded-lg bg-rose-100 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-200 cursor-pointer"
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 cursor-pointer"
                       >
-                        🗑️ Hapus
+                        Hapus
                       </button>
                     </div>
                   </div>
@@ -2766,24 +2712,24 @@ export function ExcelWorkbook({
             </div>
 
             {/* CRUD UNIT KERJA PENERIMA */}
-            <div className="rounded-xl border-2 border-slate-300 p-5 space-y-4">
+            <div className="rounded-xl border border-slate-200 p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                     <Building2 className="h-5 w-5 text-emerald-700" />
                     Daftar Unit Kerja / Bagian Penerima
                   </h3>
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-slate-500">
                     Kelola nama Unit Kerja / UPTB penerima barang.
                   </p>
                 </div>
               </div>
 
               <div className="rounded-xl bg-slate-50 p-4 border border-slate-200 space-y-3">
-                <div className="text-xs font-bold uppercase text-slate-700">
+                <div className="text-xs font-bold uppercase text-slate-600">
                   {editingUnitId
-                    ? "✏️ Ubah Unit Kerja"
-                    : "➕ Tambah Unit Kerja Baru"}
+                    ? "Ubah Unit Kerja"
+                    : "Tambah Unit Kerja Baru"}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-sm">
                   <input
@@ -2793,7 +2739,7 @@ export function ExcelWorkbook({
                     onChange={(e) =>
                       setUnitForm({ ...unitForm, name: e.target.value })
                     }
-                    className="rounded-lg border-2 border-slate-300 bg-white px-3 py-2 font-semibold"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold focus:border-emerald-700 focus:outline-none"
                   />
                   <input
                     type="text"
@@ -2802,7 +2748,7 @@ export function ExcelWorkbook({
                     onChange={(e) =>
                       setUnitForm({ ...unitForm, fullName: e.target.value })
                     }
-                    className="rounded-lg border-2 border-slate-300 bg-white px-3 py-2"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 focus:border-emerald-700 focus:outline-none"
                   />
                   <input
                     type="text"
@@ -2811,7 +2757,7 @@ export function ExcelWorkbook({
                     onChange={(e) =>
                       setUnitForm({ ...unitForm, alias: e.target.value })
                     }
-                    className="rounded-lg border-2 border-slate-300 bg-white px-3 py-2 font-mono uppercase"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono uppercase focus:border-emerald-700 focus:outline-none"
                   />
                 </div>
                 <div className="flex justify-end gap-2">
@@ -2876,7 +2822,7 @@ export function ExcelWorkbook({
                     <div>
                       <div className="font-bold text-slate-900 text-sm">
                         {u.name}{" "}
-                        <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-mono text-emerald-800">
+                        <span className="rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-mono text-emerald-800">
                           {u.alias}
                         </span>
                       </div>
@@ -2894,9 +2840,9 @@ export function ExcelWorkbook({
                             alias: u.alias,
                           });
                         }}
-                        className="rounded-lg bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-200 cursor-pointer"
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-emerald-700 hover:text-white hover:border-emerald-700 cursor-pointer"
                       >
-                        ✏️ Ubah
+                        Ubah
                       </button>
                       <button
                         type="button"
@@ -2913,9 +2859,9 @@ export function ExcelWorkbook({
                             }
                           });
                         }}
-                        className="rounded-lg bg-rose-100 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-200 cursor-pointer"
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 cursor-pointer"
                       >
-                        🗑️ Hapus
+                        Hapus
                       </button>
                     </div>
                   </div>
@@ -2924,29 +2870,27 @@ export function ExcelWorkbook({
             </div>
 
             {/* PENGATURAN DATA APLIKASI: MODE PENGGUNAAN RESMI VS DATA CONTOH REFERENSI */}
-            <div className="lg:col-span-2 rounded-2xl border-2 border-slate-300 bg-slate-50 p-5 sm:p-6 space-y-4">
+            <div className="lg:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 p-5 space-y-4">
               <div>
-                <h3 className="text-base sm:text-lg font-extrabold text-slate-900">
-                  ⚙️ Pengaturan Data Aplikasi (Mode Penggunaan Resmi vs Data Referensi Contoh)
+                <h3 className="text-base font-bold text-slate-900">
+                  Pengaturan Data Awal & Referensi
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                  Gunakan tombol di bawah ini untuk mengosongkan data contoh saat
-                  aplikasi siap digunakan secara resmi, atau memuat kembali data
-                  contoh untuk latihan/referensi.
+                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                  Kosongkan data contoh ketika aplikasi siap dipakai secara
+                  resmi, atau muat kembali 18 data contoh sebagai bahan latihan.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-xl border-2 border-rose-200 bg-white p-5 flex flex-col justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <div className="text-sm sm:text-base font-extrabold text-rose-900">
-                      🧹 Kosongkan Semua Barang & Transaksi (Mulai Resmi)
+                <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="text-sm sm:text-base font-bold text-slate-900">
+                      Kosongkan Semua Barang & Transaksi (Mulai Resmi)
                     </div>
                     <p className="text-xs sm:text-sm text-slate-600">
-                      Menghapus seluruh daftar barang beserta riwayat penerimaan dan
-                      pengeluaran (termasuk 18 barang contoh), sehingga buku kerja
-                      menjadi bersih (0 barang) dan siap diisi data kedinasan yang
-                      resmi. Daftar Unit Kerja (BRIDA, SSTP, KRS) tetap tersimpan.
+                      Menghapus 18 barang contoh beserta riwayat penerimaan &
+                      pengeluaran agar tabel bersih (0 barang). Daftar Unit
+                      Kerja (BRIDA, SSTP, KRS) tetap tersimpan.
                     </p>
                   </div>
                   <div>
@@ -2954,26 +2898,23 @@ export function ExcelWorkbook({
                       type="button"
                       disabled={isPending}
                       onClick={handleClearForOfficialUse}
-                      className="inline-flex items-center gap-2 rounded-xl bg-rose-700 px-5 py-3 text-sm font-extrabold text-white hover:bg-rose-800 transition-colors cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <Trash2 className="h-4 w-4" />
-                      Kosongkan Data & Mulai Penggunaan Resmi
+                      Kosongkan Data & Mulai Resmi
                     </button>
                   </div>
                 </div>
 
-                <div className="rounded-xl border-2 border-blue-200 bg-white p-5 flex flex-col justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <div className="text-sm sm:text-base font-extrabold text-blue-900">
-                      🔄 Tampilkan Kembali 18 Data Contoh Referensi Excel
+                <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="text-sm sm:text-base font-bold text-slate-900">
+                      Tampilkan Kembali 18 Data Contoh Referensi Excel
                     </div>
                     <p className="text-xs sm:text-sm text-slate-600">
-                      Memuat kembali 18 barang contoh beserta Faktur CV. Sativa Jaya
-                      dan SPPB senilai Rp 7.516.000 (sesuai file{" "}
-                      <code className="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">
-                        1. BUKU TERIMA DAN KELUAR ALE SMT I.xls
-                      </code>
-                      ) sebagai bahan referensi atau simulasi.
+                      Memuat kembali 18 barang contoh beserta Faktur CV. Sativa
+                      Jaya dan SPPB senilai Rp 7.516.000 sesuai file Excel
+                      kedinasan.
                     </p>
                   </div>
                   <div>
@@ -2981,7 +2922,7 @@ export function ExcelWorkbook({
                       type="button"
                       disabled={isPending}
                       onClick={handleLoadReferenceData}
-                      className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-extrabold text-white hover:bg-blue-800 transition-colors cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <RotateCcw className="h-4 w-4" />
                       Muat 18 Data Contoh Referensi
@@ -2992,26 +2933,7 @@ export function ExcelWorkbook({
             </div>
           </div>
         )}
-      </div>
-
-      {/* Bottom Sticky Excel Download Banner */}
-      <div className="no-print rounded-2xl border-2 border-emerald-700 bg-emerald-800 p-4 text-white flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm">
-        <div>
-          <div className="text-base font-extrabold">
-            Sudah selesai mengubah data barang?
-          </div>
-          <div className="text-xs sm:text-sm text-emerald-100">
-            Klik tombol di samping untuk mengunduh file Excel (.xlsx) yang sudah
-            lengkap berisi 6 Sheet Laporan Kedinasan.
-          </div>
         </div>
-        <a
-          href={`/api/export/excel?semester=${report.semester}&year=${report.budgetYear}`}
-          className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-6 py-3 text-sm sm:text-base font-extrabold text-slate-950 shadow-sm hover:bg-amber-300 transition-colors shrink-0"
-        >
-          <Download className="h-5 w-5" />
-          Download File Excel 6 Sheet (.xlsx)
-        </a>
       </div>
     </div>
   );

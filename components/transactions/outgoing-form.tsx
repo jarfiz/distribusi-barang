@@ -133,7 +133,7 @@ export function OutgoingTransactionForm({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <ArrowUpFromLine className="h-5 w-5 text-amber-600" />
+            <ArrowUpFromLine className="h-5 w-5 text-emerald-700" />
             Pintu 2: Form Pengeluaran / Penyaluran Barang (SPPB)
           </h2>
           <p className="text-xs text-slate-500">
@@ -440,7 +440,7 @@ export function OutgoingTransactionForm({
         <button
           type="submit"
           disabled={isPending || hasStockViolation}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
         >
           <Save className="h-4 w-4" />
           {isPending

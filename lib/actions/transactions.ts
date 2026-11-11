@@ -19,6 +19,7 @@ import {
 } from "@/db/schema";
 import { INITIAL_CATEGORY } from "@/db/seed-data";
 import { getFullInventoryReport } from "@/lib/services/inventory";
+import { requireAuthenticatedUser } from "@/lib/auth";
 
 const incomingRowSchema = z.object({
   mode: z.enum(["existing", "new"]),
@@ -54,6 +55,7 @@ export async function createIncomingReceiptAction(
   rawInput: IncomingReceiptInput
 ): Promise<{ success: boolean; message: string; receiptId?: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     const parsed = incomingReceiptSchema.safeParse(rawInput);
     if (!parsed.success) {
@@ -198,6 +200,7 @@ export async function createOutgoingShipmentAction(
   rawInput: OutgoingShipmentInput
 ): Promise<{ success: boolean; message: string; shipmentId?: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     const parsed = outgoingShipmentSchema.safeParse(rawInput);
     if (!parsed.success) {
@@ -297,6 +300,7 @@ export async function resetDatabaseToInitialExcelAction(): Promise<{
   message: string;
 }> {
   try {
+    await requireAuthenticatedUser();
     await seedDatabase(true);
     revalidatePath("/");
     revalidatePath("/transaksi/masuk");
@@ -321,6 +325,7 @@ export async function clearAllDataForOfficialUseAction(): Promise<{
   message: string;
 }> {
   try {
+    await requireAuthenticatedUser();
     await clearSeedAndTransactionData();
     revalidatePath("/");
     revalidatePath("/transaksi/masuk");

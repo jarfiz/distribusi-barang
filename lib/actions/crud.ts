@@ -13,6 +13,7 @@ import {
   outgoingItems,
 } from "@/db/schema";
 import { INITIAL_CATEGORY, INITIAL_VENDOR } from "@/db/seed-data";
+import { requireAuthenticatedUser } from "@/lib/auth";
 
 function revalidateAll() {
   revalidatePath("/");
@@ -44,6 +45,7 @@ export async function saveQuickSpreadsheetRowAction(
   payload: QuickSpreadsheetRowPayload
 ): Promise<{ success: boolean; message: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
 
     const name = payload.name?.trim();
@@ -252,6 +254,7 @@ export async function deleteItemCascadeAction(
   itemId: string
 ): Promise<{ success: boolean; message: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     const target = await db.select().from(items).where(eq(items.id, itemId));
     const itemName = target[0]?.name ?? "Barang";
@@ -297,6 +300,7 @@ export async function updateReceiptHeaderAction(
   payload: UpdateReceiptHeaderPayload
 ): Promise<{ success: boolean; message: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     const semester = payload.semester || 1;
     const budgetYear = payload.budgetYear || 2026;
@@ -357,6 +361,7 @@ export async function deleteIncomingReceiptAction(
   receiptId: string
 ): Promise<{ success: boolean; message: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     await db
       .delete(incomingItems)
@@ -384,6 +389,7 @@ export async function updateIncomingItemRowAction(payload: {
   unitPrice: number;
 }): Promise<{ success: boolean; message: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     const qty = Math.max(1, Math.round(Number(payload.quantity) || 1));
     const price = Math.max(0, Number(payload.unitPrice) || 0);
@@ -427,6 +433,7 @@ export async function deleteIncomingItemRowAction(
   incomingItemId: string
 ): Promise<{ success: boolean; message: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     await db
       .delete(incomingItems)
@@ -464,6 +471,7 @@ export async function updateShipmentHeaderAction(
   payload: UpdateShipmentHeaderPayload
 ): Promise<{ success: boolean; message: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     await db
       .update(outgoingShipments)
@@ -496,6 +504,7 @@ export async function deleteOutgoingShipmentAction(
   shipmentId: string
 ): Promise<{ success: boolean; message: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     await db
       .delete(outgoingItems)
@@ -528,6 +537,7 @@ export async function saveVendorAction(payload: {
   phone?: string;
 }): Promise<{ success: boolean; message: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     const name = payload.name?.trim();
     if (!name) {
@@ -571,6 +581,7 @@ export async function deleteVendorAction(
   vendorId: string
 ): Promise<{ success: boolean; message: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     const used = await db
       .select()
@@ -599,6 +610,7 @@ export async function saveWorkUnitAction(payload: {
   alias: string;
 }): Promise<{ success: boolean; message: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     const name = payload.name?.trim();
     const fullName = payload.fullName?.trim() || name;
@@ -645,6 +657,7 @@ export async function deleteWorkUnitAction(
   unitId: string
 ): Promise<{ success: boolean; message: string }> {
   try {
+    await requireAuthenticatedUser();
     await ensureDbReady();
     const used = await db
       .select()

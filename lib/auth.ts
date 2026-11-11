@@ -72,3 +72,11 @@ export async function getServerSession() {
   });
 }
 
+export async function requireAuthenticatedUser() {
+  const session = await getServerSession();
+  if (!session?.user) {
+    throw new Error("Sesi login Anda telah berakhir. Silakan masuk kembali.");
+  }
+  return session.user;
+}
+

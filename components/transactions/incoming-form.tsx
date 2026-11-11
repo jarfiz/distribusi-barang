@@ -177,7 +177,7 @@ export function IncomingTransactionForm({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <ArrowDownToLine className="h-5 w-5 text-blue-700" />
+            <ArrowDownToLine className="h-5 w-5 text-emerald-700" />
             Pintu 1: Form Penerimaan Barang (Faktur & BAST Masuk)
           </h2>
           <p className="text-xs text-slate-500">
@@ -192,9 +192,9 @@ export function IncomingTransactionForm({
         <button
           type="button"
           onClick={handleQuickFillDemo}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer self-start"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer self-start"
         >
-          <Sparkles className="h-3.5 w-3.5" />
+          <Sparkles className="h-3.5 w-3.5 text-emerald-700" />
           Isi Contoh Faktur Restock
         </button>
       </div>
@@ -214,7 +214,7 @@ export function IncomingTransactionForm({
                 onClick={() => setValue("vendorMode", "existing")}
                 className={`rounded px-2 py-0.5 font-medium cursor-pointer ${
                   watchedVendorMode === "existing"
-                    ? "bg-blue-600 text-white"
+                    ? "bg-emerald-700 text-white"
                     : "text-slate-600"
                 }`}
               >
@@ -225,7 +225,7 @@ export function IncomingTransactionForm({
                 onClick={() => setValue("vendorMode", "new")}
                 className={`rounded px-2 py-0.5 font-medium cursor-pointer ${
                   watchedVendorMode === "new"
-                    ? "bg-blue-600 text-white"
+                    ? "bg-emerald-700 text-white"
                     : "text-slate-600"
                 }`}
               >
@@ -570,7 +570,7 @@ export function IncomingTransactionForm({
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-blue-800 disabled:opacity-50 transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer"
         >
           <Save className="h-4 w-4" />
           {isPending
