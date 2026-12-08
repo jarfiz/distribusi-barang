@@ -31,7 +31,7 @@ export default function RootLayout({
       lang="id"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-slate-100 text-slate-900">
+      <body className="min-h-full bg-[#F4F6F8] text-slate-900">
         <Navbar>{children}</Navbar>
         <Toaster richColors position="top-center" />
       </body>

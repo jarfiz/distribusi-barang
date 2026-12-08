@@ -88,29 +88,29 @@ export function LoginForm() {
 
   return (
     <div className="mx-auto max-w-xl py-6 sm:py-12">
-      <div className="rounded-3xl border-2 border-slate-300 bg-white p-6 sm:p-10 shadow-md space-y-6">
+      <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-10 shadow-sm space-y-6">
         {/* Header Instansi */}
-        <div className="flex flex-col items-center text-center space-y-2 border-b-2 border-slate-200 pb-6">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-800 text-white shadow-sm">
+        <div className="flex flex-col items-center text-center space-y-2 border-b border-slate-200 pb-6">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#0B2545] text-amber-400 shadow-xs">
             <FileSpreadsheet className="h-9 w-9" />
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-[#0B2545]">
             LOGIN SI-BMD ALE
           </h1>
-          <p className="text-sm sm:text-base font-semibold text-slate-600">
+          <p className="text-sm sm:text-base font-medium text-slate-600">
             Sistem Informasi Buku Terima & Keluar Komponen Alat Listrik dan
             Elektronik — BRIDA Provinsi Sumatera Selatan
           </p>
         </div>
 
         {/* Pilihan Masuk atau Daftar Akun Baru */}
-        <div className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-100 p-1.5 border border-slate-300">
+        <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-slate-100 p-1.5 border border-slate-200">
           <button
             type="button"
             onClick={() => setMode("login")}
             className={`flex items-center justify-center gap-2 rounded-xl py-3 px-4 text-sm sm:text-base font-extrabold transition-all cursor-pointer ${
               mode === "login"
-                ? "bg-emerald-800 text-white shadow-xs"
+                ? "bg-[#0B2545] text-white shadow-xs"
                 : "text-slate-700 hover:bg-slate-200"
             }`}
           >
@@ -127,7 +127,7 @@ export function LoginForm() {
             }}
             className={`flex items-center justify-center gap-2 rounded-xl py-3 px-4 text-sm sm:text-base font-extrabold transition-all cursor-pointer ${
               mode === "register"
-                ? "bg-emerald-800 text-white shadow-xs"
+                ? "bg-[#0B2545] text-white shadow-xs"
                 : "text-slate-700 hover:bg-slate-200"
             }`}
           >
@@ -210,14 +210,14 @@ export function LoginForm() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full flex items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-6 py-4 text-base sm:text-lg font-extrabold text-white shadow-sm hover:bg-emerald-800 transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[#047857] px-6 py-4 text-base sm:text-lg font-extrabold text-white shadow-sm hover:bg-emerald-800 transition-colors cursor-pointer disabled:opacity-60"
           >
             {mode === "login" ? (
               <>
                 <LogIn className="h-5 w-5" />
                 {isLoading
                   ? "Sedang Memeriksa Akun..."
-                  : "MASUK KE BUKU KERJA EXCEL"}
+                  : "MASUK KE PORTAL SI-BMD ALE"}
               </>
             ) : (
               <>

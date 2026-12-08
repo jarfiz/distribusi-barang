@@ -1,48 +1,40 @@
 "use client";
 
-import { useState, useEffect, useRef, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  FileSpreadsheet,
-  Download,
-  RotateCcw,
-  Trash2,
   ArrowDownToLine,
   ArrowUpFromLine,
-  Printer,
-  LogOut,
-  UserCheck,
+  BookOpenCheck,
+  Building2,
+  Calendar,
   ChevronDown,
   ChevronRight,
-  Building2,
-  LayoutDashboard,
-  FolderKanban,
-  FileCheck2,
-  Settings,
-  Menu,
-  X,
-  ShieldCheck,
-  Calendar,
-  BookOpenCheck,
   ClipboardList,
+  Download,
+  FileCheck2,
   Layers,
+  LayoutDashboard,
+  LogOut,
+  Menu,
   PackageCheck,
+  PackagePlus,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings,
+  ShieldCheck,
+  UserCheck,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import {
-  resetDatabaseToInitialExcelAction,
-  clearAllDataForOfficialUseAction,
-} from "@/lib/actions/transactions";
-import { useSession, signOut } from "@/lib/auth-client";
+import { signOut, useSession } from "@/lib/auth-client";
 
-export function selectWorkbookSheet(sheetId: string) {
+export function selectReportBook(bookId: string) {
   if (typeof window !== "undefined") {
     window.dispatchEvent(
-      new CustomEvent("si-bmd-select-sheet", { detail: { sheetId } })
+      new CustomEvent("si-bmd-select-book", { detail: { bookId } })
     );
   }
 }
@@ -50,48 +42,32 @@ export function selectWorkbookSheet(sheetId: string) {
 export function Navbar({ children }: { children?: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
   const { data: sessionData } = useSession();
   const isLoginPage = pathname.startsWith("/login");
 
-  // Sidebar states
   const [sidebarOpenMobile, setSidebarOpenMobile] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [activeSheetNav, setActiveSheetNav] = useState<string>("utama");
-
-  // Sidebar collapsible dropdown groups (keep focused & uncluttered)
-  const [openGroups, setOpenGroups] = useState<{
-    transaksi: boolean;
-    laporan: boolean;
-    master: boolean;
-  }>({
-    transaksi: true,
-    laporan: true,
-    master: false,
-  });
-
-  // Topbar dropdown menus + click-outside ref
-  const topbarDropdownRef = useRef<HTMLDivElement>(null);
-  const [openExportMenu, setOpenExportMenu] = useState(false);
-  const [openProfileMenu, setOpenProfileMenu] = useState(false);
-  const [openPeriodMenu, setOpenPeriodMenu] = useState(false);
+  const [reportsOpen, setReportsOpen] = useState(true);
+  const [activeBookNav, setActiveBookNav] = useState<string>("terima");
   const [selectedSemester, setSelectedSemester] = useState<1 | 2>(1);
+
+  const topbarDropdownRef = useRef<HTMLDivElement>(null);
+  const [openPeriodMenu, setOpenPeriodMenu] = useState(false);
+  const [openProfileMenu, setOpenProfileMenu] = useState(false);
 
   const closeAllTopMenus = () => {
     setOpenPeriodMenu(false);
-    setOpenExportMenu(false);
     setOpenProfileMenu(false);
   };
 
-  // Sync active sheet & semester from ExcelWorkbook
   useEffect(() => {
     const syncHandler = (e: Event) => {
       const custom = e as CustomEvent<{
-        sheetId?: string;
+        bookId?: string;
         semester?: number;
       }>;
-      if (custom.detail?.sheetId) {
-        setActiveSheetNav(custom.detail.sheetId);
+      if (custom.detail?.bookId) {
+        setActiveBookNav(custom.detail.bookId);
       }
       if (custom.detail?.semester === 1 || custom.detail?.semester === 2) {
         setSelectedSemester(custom.detail.semester);
@@ -101,7 +77,6 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
     return () => window.removeEventListener("si-bmd-sync-state", syncHandler);
   }, []);
 
-  // Close topbar dropdowns when clicking outside or pressing Escape
   useEffect(() => {
     const handlePointerDown = (e: MouseEvent) => {
       if (
@@ -124,63 +99,36 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
     };
   }, []);
 
-  const toggleGroup = (key: keyof typeof openGroups) => {
-    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
+  const periodSuffix = `semester=${selectedSemester}&year=2026`;
 
-  const handleSheetNavigate = (sheetId: string) => {
-    setActiveSheetNav(sheetId);
+  const handleBookNavigate = (bookId: string) => {
+    setActiveBookNav(bookId);
     setSidebarOpenMobile(false);
-    if (pathname === "/" || pathname === "/laporan") {
-      selectWorkbookSheet(sheetId);
+    if (pathname.startsWith("/laporan")) {
+      selectReportBook(bookId);
       window.history.replaceState(
         null,
         "",
-        `/?sheet=${sheetId}&semester=${selectedSemester}&year=2026`
+        `/laporan?book=${bookId}&${periodSuffix}`
       );
     } else {
-      router.push(
-        `/?sheet=${sheetId}&semester=${selectedSemester}&year=2026`
-      );
+      router.push(`/laporan?book=${bookId}&${periodSuffix}`);
     }
   };
 
-  const handleClearForOfficialUse = () => {
-    if (
-      !window.confirm(
-        "KOSONGKAN DATA CONTOH (MULAI RESMI):\n\nApakah Bapak yakin ingin menghapus seluruh data contoh/referensi (18 barang & transaksi) agar tabel menjadi kosong dan siap diisi data resmi yang baru?\n\n(Daftar Unit Kerja BRIDA, SSTP, dan KRS tetap tersimpan)"
-      )
-    ) {
-      return;
+  const handlePeriodChange = (sem: 1 | 2) => {
+    setSelectedSemester(sem);
+    setOpenPeriodMenu(false);
+    const nextSuffix = `semester=${sem}&year=2026`;
+    if (pathname.startsWith("/laporan")) {
+      router.push(`/laporan?book=${activeBookNav}&${nextSuffix}`);
+    } else if (pathname.startsWith("/input")) {
+      router.push(`/input?${nextSuffix}`);
+    } else if (pathname.startsWith("/pengaturan")) {
+      router.push(`/pengaturan?${nextSuffix}`);
+    } else {
+      router.push(`/?${nextSuffix}`);
     }
-    startTransition(async () => {
-      const res = await clearAllDataForOfficialUseAction();
-      if (res.success) {
-        toast.success(res.message);
-        router.refresh();
-      } else {
-        toast.error(res.message);
-      }
-    });
-  };
-
-  const handleResetToReference = () => {
-    if (
-      !window.confirm(
-        "MUAT DATA CONTOH REFERENSI:\n\nApakah Bapak ingin menampilkan kembali 18 barang contoh dari file Excel asli (Total Rp 7.516.000) sebagai bahan referensi?"
-      )
-    ) {
-      return;
-    }
-    startTransition(async () => {
-      const res = await resetDatabaseToInitialExcelAction();
-      if (res.success) {
-        toast.success(res.message);
-        router.refresh();
-      } else {
-        toast.error(res.message);
-      }
-    });
   };
 
   const handleLogout = async () => {
@@ -191,27 +139,27 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
     router.refresh();
   };
 
-  // Clean government portal header when on /login
+  // Government Portal Header on /login
   if (isLoginPage) {
     return (
-      <div className="min-h-screen flex flex-col bg-slate-50">
-        <header className="border-b-2 border-emerald-700 bg-slate-900 text-white shadow-sm">
-          <div className="mx-auto max-w-[1920px] px-4 sm:px-8 py-4 flex items-center justify-between">
+      <div className="min-h-screen flex flex-col bg-[#F4F6F8]">
+        <header className="border-b-4 border-amber-500 bg-[#0B2545] text-white shadow-sm">
+          <div className="mx-auto max-w-[1920px] px-4 sm:px-8 py-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-xs">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-[#0B2545] shadow-xs">
                 <ShieldCheck className="h-6 w-6" />
               </div>
               <div>
-                <div className="text-[11px] font-bold tracking-wider uppercase text-emerald-400">
+                <div className="text-[11px] font-bold tracking-wider uppercase text-amber-400">
                   Pemerintah Provinsi Sumatera Selatan
                 </div>
-                <div className="text-base sm:text-lg font-bold tracking-tight text-white">
+                <div className="text-base sm:text-lg font-extrabold tracking-tight text-white">
                   SI-BMD ALE • BRIDA Provinsi Sumsel
                 </div>
               </div>
             </div>
-            <div className="hidden sm:flex items-center gap-2 rounded-lg bg-slate-800 border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300">
-              <Building2 className="h-4 w-4 text-emerald-400" />
+            <div className="hidden sm:flex items-center gap-2 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs font-semibold text-slate-200">
+              <Building2 className="h-4 w-4 text-amber-400" />
               Portal Resmi Penatausahaan Persediaan BMD
             </div>
           </div>
@@ -221,74 +169,58 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
     );
   }
 
-  const reportItems = [
-    {
-      id: "terima",
-      label: "1. Buku Penerimaan",
-      icon: ArrowDownToLine,
-    },
-    {
-      id: "pembagian",
-      label: "2. Pembagian Unit (TW)",
-      icon: Layers,
-    },
-    {
-      id: "pengeluaran",
-      label: "3. Buku Pengeluaran",
-      icon: ArrowUpFromLine,
-    },
-    {
-      id: "kartu-barang",
-      label: "4. Kartu Barang",
-      icon: PackageCheck,
-    },
+  const reportBooks = [
+    { id: "terima", label: "1. Buku Penerimaan", icon: ArrowDownToLine },
+    { id: "pembagian", label: "2. Pembagian Unit (TW)", icon: Layers },
+    { id: "pengeluaran", label: "3. Buku Pengeluaran", icon: ArrowUpFromLine },
+    { id: "kartu-barang", label: "4. Kartu Barang", icon: PackageCheck },
     {
       id: "kartu-persediaan",
       label: "5. Kartu Persediaan",
       icon: ClipboardList,
     },
-    {
-      id: "pakai-habis",
-      label: "6. Buku Pakai Habis",
-      icon: BookOpenCheck,
-    },
+    { id: "pakai-habis", label: "6. Buku Pakai Habis", icon: BookOpenCheck },
   ];
 
-  const isMainWorkbook = pathname === "/" && activeSheetNav === "utama";
+  const isHome = pathname === "/";
+  const isInput =
+    pathname.startsWith("/input") || pathname.startsWith("/transaksi");
+  const isLaporan = pathname.startsWith("/laporan");
+  const isPengaturan = pathname.startsWith("/pengaturan");
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
-      {/* Mobile Backdrop */}
+    <div className="min-h-screen flex bg-[#F4F6F8] text-slate-900">
+      {/* Mobile Drawer Backdrop */}
       {sidebarOpenMobile && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 bg-[#0B2545]/60 backdrop-blur-xs lg:hidden"
           onClick={() => setSidebarOpenMobile(false)}
         />
       )}
 
       {/* =====================================================================
-          SIDEBAR KIRI (PORTAL INSTANSI MODERN — RAPI & KONSISTEN)
+          SIDEBAR KIRI: DEEP GOV NAVY (#0B2545), 4 DESTINASI JELAS
          ===================================================================== */}
       <aside
         className={cn(
-          "no-print fixed inset-y-0 left-0 z-50 flex flex-col bg-slate-900 text-slate-200 border-r border-slate-800 transition-all duration-200 lg:static lg:translate-x-0",
+          "no-print fixed inset-y-0 left-0 z-50 flex flex-col bg-[#0B2545] text-slate-100 border-r border-slate-800/70 transition-all duration-200 lg:static lg:translate-x-0",
           sidebarOpenMobile ? "translate-x-0" : "-translate-x-full",
           sidebarCollapsed ? "lg:w-20" : "w-72"
         )}
       >
-        {/* Kop Instansi Sidebar */}
-        <div className="border-b border-slate-800 bg-slate-950/70 px-4 py-4 flex items-center justify-between gap-2.5">
+        {/* Brand Header with Amber Official Accent */}
+        <div className="border-b-2 border-amber-500/80 bg-[#081C35] px-4 py-4 flex items-center justify-between gap-2.5">
           <Link
-            href="/"
-            onClick={() => handleSheetNavigate("utama")}
+            href={`/?${periodSuffix}`}
+            onClick={() => setSidebarOpenMobile(false)}
             className="flex items-center gap-3 min-w-0"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-[#0B2545] shadow-xs">
               <ShieldCheck className="h-5 w-5" />
             </div>
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 truncate">
+                <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-400 truncate">
                   Pemprov Sumatera Selatan
                 </div>
                 <div className="text-sm font-extrabold text-white tracking-tight truncate">
@@ -301,157 +233,104 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setSidebarOpenMobile(false)}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white lg:hidden cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Navigation Menu List */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-          {/* MENU UTAMA */}
-          <div className="space-y-1">
-            {!sidebarCollapsed && (
-              <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Menu Utama
-              </div>
+        {/* 4 Navigation Entries */}
+        <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-2">
+          {/* 1. Beranda */}
+          <Link
+            href={`/?${periodSuffix}`}
+            onClick={() => setSidebarOpenMobile(false)}
+            className={cn(
+              "flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-bold transition-colors",
+              isHome
+                ? "bg-[#047857] text-white shadow-xs"
+                : "text-slate-200 hover:bg-white/10 hover:text-white"
             )}
+            title="Beranda (Ringkasan & Daftar Barang)"
+          >
+            <LayoutDashboard className="h-5 w-5 shrink-0" />
+            {!sidebarCollapsed && <span>1. Beranda</span>}
+          </Link>
+
+          {/* 2. Input Data Terpadu (Highlighted Primary Action) */}
+          <Link
+            href={`/input?${periodSuffix}`}
+            onClick={() => setSidebarOpenMobile(false)}
+            className={cn(
+              "flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-extrabold transition-colors border",
+              isInput
+                ? "bg-[#047857] text-white border-emerald-400/50 shadow-xs"
+                : "bg-white/10 text-amber-300 border-amber-400/30 hover:bg-white/15 hover:text-white"
+            )}
+            title="Input Data Terpadu (Masuk + Pembagian Unit)"
+          >
+            <PackagePlus className="h-5 w-5 shrink-0" />
+            {!sidebarCollapsed && <span>2. Input Data Terpadu</span>}
+          </Link>
+
+          {/* 3. 6 Buku Laporan (Collapsible Dropdown) */}
+          <div className="pt-1 space-y-1">
             <button
               type="button"
-              onClick={() => handleSheetNavigate("utama")}
+              onClick={() => {
+                if (sidebarCollapsed) {
+                  handleBookNavigate("terima");
+                } else {
+                  setReportsOpen((prev) => !prev);
+                }
+              }}
               className={cn(
-                "w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold transition-colors cursor-pointer",
-                isMainWorkbook
-                  ? "bg-emerald-700 text-white shadow-xs"
-                  : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                "w-full flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-bold transition-colors cursor-pointer",
+                isLaporan
+                  ? "bg-white/15 text-white"
+                  : "text-slate-200 hover:bg-white/10 hover:text-white"
               )}
-              title="Tabel Kerja Utama (Input & Pembagian)"
+              title="6 Buku Laporan Kedinasan"
             >
-              <LayoutDashboard
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  isMainWorkbook ? "text-white" : "text-slate-400"
-                )}
-              />
-              {!sidebarCollapsed && (
-                <span className="truncate">Tabel Kerja Utama</span>
-              )}
-            </button>
-          </div>
-
-          {/* DROPDOWN 1: TRANSAKSI SURAT */}
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => toggleGroup("transaksi")}
-              className="w-full flex items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-white transition-colors cursor-pointer"
-            >
-              <span className="flex items-center gap-2">
-                <FolderKanban className="h-3.5 w-3.5" />
-                {!sidebarCollapsed && "Transaksi Surat"}
+              <span className="flex items-center gap-3">
+                <FileCheck2 className="h-5 w-5 shrink-0 text-amber-400" />
+                {!sidebarCollapsed && <span>3. 6 Buku Laporan</span>}
               </span>
               {!sidebarCollapsed &&
-                (openGroups.transaksi ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
+                (reportsOpen ? (
+                  <ChevronDown className="h-4 w-4 text-slate-300" />
                 ) : (
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-4 w-4 text-slate-300" />
                 ))}
             </button>
 
-            {(openGroups.transaksi || sidebarCollapsed) && (
+            {(reportsOpen || sidebarCollapsed) && (
               <div
                 className={cn(
                   "space-y-1",
                   !sidebarCollapsed &&
-                    "pl-2.5 border-l border-slate-800 ml-3.5 mt-1"
+                    "pl-2.5 border-l border-white/15 ml-4 mt-1"
                 )}
               >
-                <Link
-                  href="/transaksi/masuk"
-                  onClick={() => setSidebarOpenMobile(false)}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
-                    pathname.startsWith("/transaksi/masuk")
-                      ? "bg-emerald-700 text-white font-semibold"
-                      : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                  )}
-                  title="Faktur Barang Masuk (BAST/SP)"
-                >
-                  <ArrowDownToLine className="h-4 w-4 shrink-0 text-slate-400" />
-                  {!sidebarCollapsed && <span>Faktur Barang Masuk</span>}
-                </Link>
-
-                <Link
-                  href="/transaksi/keluar"
-                  onClick={() => setSidebarOpenMobile(false)}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
-                    pathname.startsWith("/transaksi/keluar")
-                      ? "bg-emerald-700 text-white font-semibold"
-                      : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                  )}
-                  title="Penyaluran Keluar (SPPB)"
-                >
-                  <ArrowUpFromLine className="h-4 w-4 shrink-0 text-slate-400" />
-                  {!sidebarCollapsed && <span>Penyaluran (SPPB)</span>}
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* DROPDOWN 2: 6 BUKU LAPORAN KEDINASAN */}
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => toggleGroup("laporan")}
-              className="w-full flex items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-white transition-colors cursor-pointer"
-            >
-              <span className="flex items-center gap-2">
-                <FileCheck2 className="h-3.5 w-3.5" />
-                {!sidebarCollapsed && "6 Buku Laporan"}
-              </span>
-              {!sidebarCollapsed &&
-                (openGroups.laporan ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5" />
-                ))}
-            </button>
-
-            {(openGroups.laporan || sidebarCollapsed) && (
-              <div
-                className={cn(
-                  "space-y-1",
-                  !sidebarCollapsed &&
-                    "pl-2.5 border-l border-slate-800 ml-3.5 mt-1"
-                )}
-              >
-                {reportItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive =
-                    (pathname === "/" || pathname === "/laporan") &&
-                    activeSheetNav === item.id;
+                {reportBooks.map((book) => {
+                  const Icon = book.icon;
+                  const isActiveBook = isLaporan && activeBookNav === book.id;
                   return (
                     <button
-                      key={item.id}
+                      key={book.id}
                       type="button"
-                      onClick={() => handleSheetNavigate(item.id)}
+                      onClick={() => handleBookNavigate(book.id)}
                       className={cn(
-                        "w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors cursor-pointer",
-                        isActive
-                          ? "bg-emerald-700 text-white font-semibold"
-                          : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                        "w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs sm:text-sm font-semibold transition-colors cursor-pointer",
+                        isActiveBook
+                          ? "bg-[#047857] text-white font-bold shadow-2xs"
+                          : "text-slate-300 hover:bg-white/10 hover:text-white"
                       )}
-                      title={item.label}
+                      title={book.label}
                     >
-                      <Icon
-                        className={cn(
-                          "h-4 w-4 shrink-0",
-                          isActive ? "text-white" : "text-slate-400"
-                        )}
-                      />
+                      <Icon className="h-4 w-4 shrink-0" />
                       {!sidebarCollapsed && (
-                        <span className="truncate">{item.label}</span>
+                        <span className="truncate">{book.label}</span>
                       )}
                     </button>
                   );
@@ -460,88 +339,32 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
             )}
           </div>
 
-          {/* DROPDOWN 3: PENGATURAN & DATA MASTER */}
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => toggleGroup("master")}
-              className="w-full flex items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-white transition-colors cursor-pointer"
-            >
-              <span className="flex items-center gap-2">
-                <Settings className="h-3.5 w-3.5" />
-                {!sidebarCollapsed && "Pengaturan & Data"}
-              </span>
-              {!sidebarCollapsed &&
-                (openGroups.master ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5" />
-                ))}
-            </button>
-
-            {(openGroups.master || sidebarCollapsed) && (
-              <div
-                className={cn(
-                  "space-y-1",
-                  !sidebarCollapsed &&
-                    "pl-2.5 border-l border-slate-800 ml-3.5 mt-1"
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => handleSheetNavigate("master")}
-                  className={cn(
-                    "w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors cursor-pointer",
-                    pathname === "/" && activeSheetNav === "master"
-                      ? "bg-emerald-700 text-white font-semibold"
-                      : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                  )}
-                  title="Data CV & Unit Kerja"
-                >
-                  <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
-                  {!sidebarCollapsed && <span>Data CV & Unit Kerja</span>}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleClearForOfficialUse}
-                  disabled={isPending}
-                  className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-300 hover:bg-rose-950/60 hover:text-rose-200 transition-colors cursor-pointer disabled:opacity-50"
-                  title="Kosongkan Data Contoh (Mulai Resmi)"
-                >
-                  <Trash2 className="h-4 w-4 shrink-0 text-rose-400" />
-                  {!sidebarCollapsed && <span>Kosongkan Data Awal</span>}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleResetToReference}
-                  disabled={isPending}
-                  className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
-                  title="Muat 18 Contoh Referensi Excel"
-                >
-                  <RotateCcw
-                    className={cn(
-                      "h-4 w-4 shrink-0 text-slate-400",
-                      isPending && "animate-spin"
-                    )}
-                  />
-                  {!sidebarCollapsed && <span>Muat Data Contoh</span>}
-                </button>
-              </div>
+          {/* 4. Pengaturan */}
+          <Link
+            href={`/pengaturan?${periodSuffix}`}
+            onClick={() => setSidebarOpenMobile(false)}
+            className={cn(
+              "flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-bold transition-colors",
+              isPengaturan
+                ? "bg-[#047857] text-white shadow-xs"
+                : "text-slate-200 hover:bg-white/10 hover:text-white"
             )}
-          </div>
+            title="Pengaturan (CV, Unit Kerja, & Reset Data)"
+          >
+            <Settings className="h-5 w-5 shrink-0" />
+            {!sidebarCollapsed && <span>4. Pengaturan</span>}
+          </Link>
         </nav>
 
-        {/* Footer Info Instansi di Sidebar */}
-        <div className="border-t border-slate-800 bg-slate-950/60 p-3.5">
+        {/* Footer Info Instansi Sidebar */}
+        <div className="border-t border-white/10 bg-[#081C35] p-3.5">
           {!sidebarCollapsed ? (
             <div className="px-1 space-y-1">
-              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
+              <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
                 Sistem Aktif • TA 2026
               </div>
-              <div className="text-[11px] text-slate-400">
+              <div className="text-[11px] text-slate-300">
                 BRIDA Provinsi Sumatera Selatan
               </div>
             </div>
@@ -557,18 +380,17 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
       </aside>
 
       {/* =====================================================================
-          KOLOM KANAN: TOPBAR RINGKAS + WORKSPACE UTAMA + FOOTER
+          KOLOM KANAN: TOPBAR PUTIH RESMI + WORKSPACE + FOOTER
          ===================================================================== */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* TOPBAR KEDINASAN */}
-        <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+        <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white shadow-2xs">
           <div className="mx-auto max-w-[1920px] px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3">
-            {/* Left: Sidebar Toggle + Clean Breadcrumb */}
+            {/* Left: Sidebar Toggle + Official Agency Title */}
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setSidebarOpenMobile(true)}
-                className="inline-flex lg:hidden items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="inline-flex lg:hidden items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-700 hover:bg-slate-100 cursor-pointer"
                 title="Buka Menu Navigasi"
               >
                 <Menu className="h-5 w-5" />
@@ -577,12 +399,8 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setSidebarCollapsed((prev) => !prev)}
-                className="hidden lg:inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                title={
-                  sidebarCollapsed
-                    ? "Perlebar Sidebar"
-                    : "Kecilkan Sidebar"
-                }
+                className="hidden lg:inline-flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                title={sidebarCollapsed ? "Perlebar Menu" : "Kecilkan Menu"}
               >
                 {sidebarCollapsed ? (
                   <PanelLeftOpen className="h-4 w-4" />
@@ -592,21 +410,21 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
               </button>
 
               <div className="min-w-0">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#047857]">
                   BRIDA Provinsi Sumatera Selatan
                 </div>
-                <div className="text-sm sm:text-base font-bold text-slate-900 truncate">
-                  Penatausahaan Persediaan Komponen Alat Listrik & Elektronik
+                <div className="text-sm sm:text-base font-extrabold text-[#0B2545] truncate">
+                  SI-BMD ALE • Penatausahaan Persediaan Barang Pakai Habis
                 </div>
               </div>
             </div>
 
-            {/* Right: 3 Dropdowns (Periode, Ekspor/Cetak, Profil Pejabat) */}
+            {/* Right: Period Selector, Direct 1-Click Excel Download, & User Profile */}
             <div
               ref={topbarDropdownRef}
-              className="flex items-center gap-2 shrink-0"
+              className="flex items-center gap-2 sm:gap-2.5 shrink-0"
             >
-              {/* Dropdown 1: Periode */}
+              {/* Period Selector */}
               <div className="relative hidden md:block">
                 <button
                   type="button"
@@ -615,11 +433,11 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
                     closeAllTopMenus();
                     setOpenPeriodMenu(next);
                   }}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                 >
-                  <Calendar className="h-4 w-4 text-emerald-700" />
+                  <Calendar className="h-4 w-4 text-[#047857]" />
                   <span>
-                    TA 2026 • Semester {selectedSemester === 1 ? "I" : "II"}
+                    Semester {selectedSemester === 1 ? "I" : "II"} 2026
                   </span>
                   <ChevronDown className="h-4 w-4 text-slate-400" />
                 </button>
@@ -631,95 +449,45 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedSemester(1);
-                        setOpenPeriodMenu(false);
-                        router.push("/?semester=1&year=2026");
-                      }}
+                      onClick={() => handlePeriodChange(1)}
                       className={cn(
-                        "w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer",
+                        "w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-bold transition-colors cursor-pointer",
                         selectedSemester === 1
-                          ? "bg-emerald-50 text-emerald-800"
+                          ? "bg-emerald-50 text-[#047857]"
                           : "text-slate-700 hover:bg-slate-50"
                       )}
                     >
                       <span>Semester I — 2026</span>
-                      <span className="text-[11px] text-slate-500">Jan–Jun</span>
+                      <span className="text-[11px] text-slate-400">Jan–Jun</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedSemester(2);
-                        setOpenPeriodMenu(false);
-                        router.push("/?semester=2&year=2026");
-                      }}
+                      onClick={() => handlePeriodChange(2)}
                       className={cn(
-                        "w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer",
+                        "w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-bold transition-colors cursor-pointer",
                         selectedSemester === 2
-                          ? "bg-emerald-50 text-emerald-800"
+                          ? "bg-emerald-50 text-[#047857]"
                           : "text-slate-700 hover:bg-slate-50"
                       )}
                     >
                       <span>Semester II — 2026</span>
-                      <span className="text-[11px] text-slate-500">Jul–Des</span>
+                      <span className="text-[11px] text-slate-400">Jul–Des</span>
                     </button>
                   </div>
                 )}
               </div>
 
-              {/* Dropdown 2: Ekspor & Cetak */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !openExportMenu;
-                    closeAllTopMenus();
-                    setOpenExportMenu(next);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-800 transition-colors cursor-pointer"
-                >
-                  <Download className="h-4 w-4" />
-                  <span>Ekspor</span>
-                  <ChevronDown className="h-4 w-4 text-emerald-100" />
-                </button>
+              {/* Direct 1-Click Export Excel */}
+              <a
+                href={`/api/export/excel?${periodSuffix}`}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#047857] px-3.5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-800 transition-colors shadow-2xs"
+              >
+                <Download className="h-4 w-4" />
+                <span className="hidden sm:inline">Unduh Excel (.xlsx)</span>
+                <span className="sm:hidden">Excel</span>
+              </a>
 
-                {openExportMenu && (
-                  <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg z-50 space-y-0.5">
-                    <a
-                      href={`/api/export/excel?semester=${selectedSemester}&year=2026`}
-                      onClick={() => setOpenExportMenu(false)}
-                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-900 transition-colors"
-                    >
-                      <FileSpreadsheet className="h-4 w-4 text-emerald-700 shrink-0" />
-                      <div>
-                        <div>Download Excel (.xlsx)</div>
-                        <div className="text-[11px] font-normal text-slate-500">
-                          Lengkap 6 Sheet Laporan
-                        </div>
-                      </div>
-                    </a>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpenExportMenu(false);
-                        window.print();
-                      }}
-                      className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
-                    >
-                      <Printer className="h-4 w-4 text-slate-600 shrink-0" />
-                      <div>
-                        <div>Cetak Halaman / PDF</div>
-                        <div className="text-[11px] font-normal text-slate-500">
-                          Cetak tabel yang aktif
-                        </div>
-                      </div>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Dropdown 3: Profil Pengguna */}
+              {/* User Profile Dropdown */}
               {sessionData?.user && (
                 <div className="relative">
                   <button
@@ -729,9 +497,9 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
                       closeAllTopMenus();
                       setOpenProfileMenu(next);
                     }}
-                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left hover:bg-slate-50 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-left hover:bg-slate-50 transition-colors cursor-pointer"
                   >
-                    <div className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-900 text-white">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0B2545] text-amber-400">
                       <UserCheck className="h-3.5 w-3.5" />
                     </div>
                     <span className="hidden sm:inline text-xs font-bold text-slate-800 max-w-[140px] truncate">
@@ -751,17 +519,14 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpenProfileMenu(false);
-                          handleSheetNavigate("master");
-                        }}
-                        className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      <Link
+                        href={`/pengaturan?${periodSuffix}`}
+                        onClick={() => setOpenProfileMenu(false)}
+                        className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
                         <Settings className="h-4 w-4 text-slate-500" />
-                        Pengaturan & Data Master
-                      </button>
+                        Pengaturan & Master Data
+                      </Link>
 
                       <button
                         type="button"
@@ -784,7 +549,7 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
           {children}
         </main>
 
-        {/* FOOTER RESMI INSTANSI */}
+        {/* FOOTER RESMI */}
         <footer className="no-print border-t border-slate-200 bg-white py-3.5 text-xs text-slate-500">
           <div className="mx-auto max-w-[1920px] px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
             <span className="font-semibold text-slate-700">
