@@ -203,13 +203,13 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
          ===================================================================== */}
       <aside
         className={cn(
-          "no-print fixed inset-y-0 left-0 z-50 flex flex-col bg-[#0B2545] text-slate-100 border-r border-slate-800/70 transition-all duration-200 lg:static lg:translate-x-0",
+          "no-print fixed inset-y-0 left-0 z-50 flex flex-col bg-[#0B2545] text-slate-100 border-r border-slate-800/70 transition-all duration-200 lg:sticky lg:top-0 lg:bottom-auto lg:h-screen lg:shrink-0 lg:translate-x-0",
           sidebarOpenMobile ? "translate-x-0" : "-translate-x-full",
           sidebarCollapsed ? "lg:w-20" : "w-72"
         )}
       >
         {/* Brand Header with Amber Official Accent */}
-        <div className="border-b-2 border-amber-500/80 bg-[#081C35] px-4 py-4 flex items-center justify-between gap-2.5">
+        <div className="shrink-0 border-b-2 border-amber-500/80 bg-[#081C35] px-4 py-4 flex items-center justify-between gap-2.5">
           <Link
             href={`/?${periodSuffix}`}
             onClick={() => setSidebarOpenMobile(false)}
@@ -357,7 +357,7 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
         </nav>
 
         {/* Footer Info Instansi Sidebar */}
-        <div className="border-t border-white/10 bg-[#081C35] p-3.5">
+        <div className="shrink-0 border-t border-white/10 bg-[#081C35] p-3.5">
           {!sidebarCollapsed ? (
             <div className="px-1 space-y-1">
               <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
