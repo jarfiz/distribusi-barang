@@ -2,12 +2,13 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/auth";
 import { getFullInventoryReport } from "@/lib/services/inventory";
-import { ExcelWorkbook } from "@/components/excel-workbook";
+import { OfficialReports } from "@/components/official-reports";
 
-async function LaporanWorkbookContent({
+async function LaporanContent({
   searchParamsPromise,
 }: {
   searchParamsPromise: Promise<{
+    book?: string;
     sheet?: string;
     tab?: string;
     semester?: string;
@@ -22,17 +23,18 @@ async function LaporanWorkbookContent({
   const params = await searchParamsPromise;
   const semester = Number(params.semester) === 2 ? 2 : 1;
   const budgetYear = Number(params.year) || 2026;
+  const initialBook = params.book || params.sheet || params.tab || "terima";
 
   const report = await getFullInventoryReport(semester, budgetYear);
-  const initialSheet = params.sheet || params.tab || "terima";
 
-  return <ExcelWorkbook report={report} initialSheet={initialSheet} />;
+  return <OfficialReports report={report} initialBook={initialBook} />;
 }
 
 export default function LaporanPage({
   searchParams,
 }: {
   searchParams: Promise<{
+    book?: string;
     sheet?: string;
     tab?: string;
     semester?: string;
@@ -42,12 +44,12 @@ export default function LaporanPage({
   return (
     <Suspense
       fallback={
-        <div className="rounded-2xl border-2 border-slate-300 bg-white p-10 text-center text-base font-bold text-slate-600">
-          Sedang menyiapkan 6 Sheet Laporan Kedinasan...
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm sm:text-base font-bold text-slate-600">
+          Menyiapkan 6 Buku Laporan Kedinasan...
         </div>
       }
     >
-      <LaporanWorkbookContent searchParamsPromise={searchParams} />
+      <LaporanContent searchParamsPromise={searchParams} />
     </Suspense>
   );
 }
