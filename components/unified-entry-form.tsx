@@ -10,6 +10,7 @@ import {
   ChevronUp,
   FileText,
   Layers,
+  Minus,
   PackagePlus,
   PencilLine,
   Plus,
@@ -30,6 +31,346 @@ import {
   UnitSelect,
 } from "@/components/ui/unit-select";
 import { formatDateId, formatNumber, formatRupiah } from "@/lib/utils";
+
+type UnitKey = "qtyBrida" | "qtySstp" | "qtyKrs";
+
+interface AllocationState {
+  qtyBrida: number;
+  qtySstp: number;
+  qtyKrs: number;
+}
+
+const UNIT_FIELDS: {
+  key: UnitKey;
+  label: string;
+  shortLabel: string;
+  dotClass: string;
+  barClass: string;
+}[] = [
+  {
+    key: "qtyBrida",
+    label: "BRIDA Provinsi Sumsel",
+    shortLabel: "BRIDA",
+    dotClass: "bg-[#0B2545]",
+    barClass: "bg-[#0B2545]",
+  },
+  {
+    key: "qtySstp",
+    label: "UPTB SSTP Sumsel",
+    shortLabel: "SSTP",
+    dotClass: "bg-[#047857]",
+    barClass: "bg-[#047857]",
+  },
+  {
+    key: "qtyKrs",
+    label: "UPTB KRS Sumsel",
+    shortLabel: "KRS",
+    dotClass: "bg-amber-500",
+    barClass: "bg-amber-500",
+  },
+];
+
+function sanitizeNonNegInt(val: number): number {
+  if (!Number.isFinite(val)) return 0;
+  return Math.max(0, Math.round(val));
+}
+
+/**
+ * Rebalances unit allocations when one unit changes:
+ * - If total available stock was already 100% allocated and user adjusts SSTP/KRS,
+ *   BRIDA automatically increases/decreases to compensate (auto-balance).
+ * - If total exceeds availablePool, excess is deducted from other units cleanly.
+ */
+function rebalanceAllocation(
+  prev: AllocationState,
+  changedField: UnitKey,
+  rawNextValue: number,
+  availablePool: number
+): AllocationState {
+  const pool = sanitizeNonNegInt(availablePool);
+  const nextVal = Math.min(pool, sanitizeNonNegInt(rawNextValue));
+
+  const current: AllocationState = {
+    qtyBrida: sanitizeNonNegInt(prev.qtyBrida),
+    qtySstp: sanitizeNonNegInt(prev.qtySstp),
+    qtyKrs: sanitizeNonNegInt(prev.qtyKrs),
+  };
+
+  const prevSum = current.qtyBrida + current.qtySstp + current.qtyKrs;
+  const wasFullyAllocated = pool > 0 && prevSum === pool;
+  const delta = nextVal - current[changedField];
+
+  const result: AllocationState = {
+    ...current,
+    [changedField]: nextVal,
+  };
+
+  if (wasFullyAllocated && changedField !== "qtyBrida") {
+    const otherField: UnitKey =
+      changedField === "qtySstp" ? "qtyKrs" : "qtySstp";
+    if (delta < 0) {
+      result.qtyBrida = Math.min(pool, result.qtyBrida + Math.abs(delta));
+    } else if (delta > 0) {
+      const takeFromBrida = Math.min(result.qtyBrida, delta);
+      result.qtyBrida -= takeFromBrida;
+      const leftover = delta - takeFromBrida;
+      if (leftover > 0) {
+        result[otherField] = Math.max(0, result[otherField] - leftover);
+      }
+    }
+    return result;
+  }
+
+  let overflow = result.qtyBrida + result.qtySstp + result.qtyKrs - pool;
+  if (overflow > 0) {
+    const deductOrder: UnitKey[] =
+      changedField === "qtyBrida"
+        ? ["qtyKrs", "qtySstp"]
+        : changedField === "qtySstp"
+          ? ["qtyBrida", "qtyKrs"]
+          : ["qtyBrida", "qtySstp"];
+
+    for (const key of deductOrder) {
+      if (overflow <= 0) break;
+      const take = Math.min(result[key], overflow);
+      result[key] -= take;
+      overflow -= take;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Clamps existing allocations down smoothly when incoming/available pool decreases.
+ */
+function clampAllocationToPool(
+  prev: AllocationState,
+  newPool: number
+): AllocationState {
+  const pool = sanitizeNonNegInt(newPool);
+  const result: AllocationState = {
+    qtyBrida: sanitizeNonNegInt(prev.qtyBrida),
+    qtySstp: sanitizeNonNegInt(prev.qtySstp),
+    qtyKrs: sanitizeNonNegInt(prev.qtyKrs),
+  };
+
+  let overflow = result.qtyBrida + result.qtySstp + result.qtyKrs - pool;
+  for (const key of ["qtyBrida", "qtyKrs", "qtySstp"] as UnitKey[]) {
+    if (overflow <= 0) break;
+    const take = Math.min(result[key], overflow);
+    result[key] -= take;
+    overflow -= take;
+  }
+  return result;
+}
+
+function splitEvenly(pool: number): AllocationState {
+  const safePool = sanitizeNonNegInt(pool);
+  const base = Math.floor(safePool / 3);
+  const rem = safePool % 3;
+  return {
+    qtyBrida: base + rem,
+    qtySstp: base,
+    qtyKrs: base,
+  };
+}
+
+function UnitAllocationPanel({
+  title,
+  availablePool,
+  unitLabel,
+  allocation,
+  onChangeUnit,
+  onSetAllBrida,
+  onSplitEvenly,
+  onResetWarehouse,
+}: {
+  title: string;
+  availablePool: number;
+  unitLabel: string;
+  allocation: AllocationState;
+  onChangeUnit: (field: UnitKey, nextValue: number) => void;
+  onSetAllBrida: () => void;
+  onSplitEvenly: () => void;
+  onResetWarehouse: () => void;
+}) {
+  const qBrida = sanitizeNonNegInt(allocation.qtyBrida);
+  const qSstp = sanitizeNonNegInt(allocation.qtySstp);
+  const qKrs = sanitizeNonNegInt(allocation.qtyKrs);
+  const outSum = qBrida + qSstp + qKrs;
+  const remaining = availablePool - outSum;
+  const isOver = remaining < 0;
+  const isFullyAllocated = availablePool > 0 && remaining === 0;
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3.5">
+      {/* Header + Quick Presets */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="text-xs sm:text-sm font-extrabold text-slate-800 flex flex-wrap items-center gap-2">
+          <Layers className="h-4 w-4 text-[#047857]" />
+          <span>{title}</span>
+          <span className="font-normal text-slate-500">
+            (Tersedia untuk dibagi: {formatNumber(availablePool)} {unitLabel})
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            disabled={availablePool <= 0}
+            onClick={onSetAllBrida}
+            className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Semua ke BRIDA
+          </button>
+          <button
+            type="button"
+            disabled={availablePool <= 0}
+            onClick={onSplitEvenly}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Bagi Rata
+          </button>
+          <button
+            type="button"
+            onClick={onResetWarehouse}
+            className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+          >
+            Simpan di Gudang
+          </button>
+        </div>
+      </div>
+
+      {/* Visual Allocation Progress Bar */}
+      {availablePool > 0 && (
+        <div className="space-y-1.5">
+          <div className="h-2.5 w-full rounded-full bg-slate-200 overflow-hidden flex">
+            {qBrida > 0 && (
+              <div
+                style={{
+                  width: `${Math.min(100, (qBrida / availablePool) * 100)}%`,
+                }}
+                className="bg-[#0B2545] transition-all duration-200"
+                title={`BRIDA: ${qBrida} ${unitLabel}`}
+              />
+            )}
+            {qSstp > 0 && (
+              <div
+                style={{
+                  width: `${Math.min(100, (qSstp / availablePool) * 100)}%`,
+                }}
+                className="bg-[#047857] transition-all duration-200"
+                title={`SSTP: ${qSstp} ${unitLabel}`}
+              />
+            )}
+            {qKrs > 0 && (
+              <div
+                style={{
+                  width: `${Math.min(100, (qKrs / availablePool) * 100)}%`,
+                }}
+                className="bg-amber-500 transition-all duration-200"
+                title={`KRS: ${qKrs} ${unitLabel}`}
+              />
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-500">
+            <div className="flex flex-wrap items-center gap-3">
+              {UNIT_FIELDS.map((u) => (
+                <span key={u.key} className="inline-flex items-center gap-1">
+                  <span className={`h-2 w-2 rounded-full ${u.dotClass}`} />
+                  {u.shortLabel}: {formatNumber(allocation[u.key])}
+                </span>
+              ))}
+            </div>
+            {isFullyAllocated && (
+              <span className="text-[#047857] font-bold">
+                Auto-imbang aktif: ubah SSTP/KRS otomatis menyesuaikan BRIDA
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 3 Unit Inputs with Stepper & +Sisa */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {UNIT_FIELDS.map((unitField) => {
+          const currentVal = sanitizeNonNegInt(allocation[unitField.key]);
+          const maxForUnit = availablePool;
+
+          return (
+            <div
+              key={unitField.key}
+              className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5 min-w-0">
+                  <span
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${unitField.dotClass}`}
+                  />
+                  <span className="truncate">{unitField.label}</span>
+                </label>
+                {remaining > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeUnit(unitField.key, currentVal + remaining)
+                    }
+                    className="shrink-0 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-extrabold text-emerald-800 hover:bg-emerald-200 cursor-pointer transition-colors"
+                    title={`Tambahkan sisa ${remaining} ${unitLabel} ke ${unitField.shortLabel}`}
+                  >
+                    +{formatNumber(remaining)} sisa
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={currentVal <= 0}
+                  onClick={() => onChangeUnit(unitField.key, currentVal - 1)}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  title={`Kurangi ${unitField.shortLabel}`}
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <input
+                  type="number"
+                  min={0}
+                  max={maxForUnit > 0 ? maxForUnit : undefined}
+                  value={currentVal}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) =>
+                    onChangeUnit(unitField.key, Number(e.target.value))
+                  }
+                  className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-center text-base font-extrabold text-slate-900 focus:border-[#047857] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={availablePool <= 0 || currentVal >= maxForUnit}
+                  onClick={() => onChangeUnit(unitField.key, currentVal + 1)}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-emerald-50 hover:border-[#047857] hover:text-[#047857] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  title={`Tambah ${unitField.shortLabel}`}
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Live Status Notice */}
+      {isOver && (
+        <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-rose-700">
+          <ShieldAlert className="h-4 w-4" />
+          Pembagian ({outSum}) melebihi stok tersedia ({availablePool}{" "}
+          {unitLabel})!
+        </div>
+      )}
+    </div>
+  );
+}
 
 function createEmptyRow(defaultYear: number): UnifiedEntryRowInput {
   void defaultYear;
@@ -146,7 +487,7 @@ export function UnifiedEntryForm({
     }
   };
 
-  // Helpers for Create Mode rows
+  // Helpers for Create Mode rows with auto-balancing allocation
   const updateRow = (
     idx: number,
     patch: Partial<UnifiedEntryRowInput>
@@ -154,6 +495,100 @@ export function UnifiedEntryForm({
     setRows((prev) =>
       prev.map((row, i) => (i === idx ? { ...row, ...patch } : row))
     );
+  };
+
+  const handleRowIncomingChange = (
+    idx: number,
+    nextIncoming: number,
+    existingRemaining: number
+  ) => {
+    const safeIn = sanitizeNonNegInt(nextIncoming);
+    setRows((prev) =>
+      prev.map((row, i) => {
+        if (i !== idx) return row;
+        const nextPool =
+          row.itemMode === "existing" ? existingRemaining + safeIn : safeIn;
+        const clamped = clampAllocationToPool(
+          {
+            qtyBrida: row.qtyBrida,
+            qtySstp: row.qtySstp,
+            qtyKrs: row.qtyKrs,
+          },
+          nextPool
+        );
+        return {
+          ...row,
+          incomingQty: safeIn,
+          ...clamped,
+        };
+      })
+    );
+  };
+
+  const handleRowUnitChange = (
+    idx: number,
+    field: UnitKey,
+    nextValue: number,
+    availablePool: number
+  ) => {
+    setRows((prev) =>
+      prev.map((row, i) => {
+        if (i !== idx) return row;
+        const balanced = rebalanceAllocation(
+          {
+            qtyBrida: row.qtyBrida,
+            qtySstp: row.qtySstp,
+            qtyKrs: row.qtyKrs,
+          },
+          field,
+          nextValue,
+          availablePool
+        );
+        return {
+          ...row,
+          ...balanced,
+        };
+      })
+    );
+  };
+
+  const handleEditIncomingChange = (nextIncoming: number) => {
+    const safeIn = sanitizeNonNegInt(nextIncoming);
+    setEditForm((prev) => {
+      const clamped = clampAllocationToPool(
+        {
+          qtyBrida: prev.qtyBrida,
+          qtySstp: prev.qtySstp,
+          qtyKrs: prev.qtyKrs,
+        },
+        safeIn
+      );
+      return {
+        ...prev,
+        incomingQty: safeIn,
+        ...clamped,
+      };
+    });
+  };
+
+  const handleEditUnitChange = (field: UnitKey, nextValue: number) => {
+    setEditForm((prev) => {
+      const pool = sanitizeNonNegInt(Number(prev.incomingQty) || 0);
+      const balanced = rebalanceAllocation(
+        {
+          qtyBrida: prev.qtyBrida,
+          qtySstp: prev.qtySstp,
+          qtyKrs: prev.qtyKrs,
+        },
+        field,
+        nextValue,
+        pool
+      );
+      return {
+        ...prev,
+        ...balanced,
+      };
+    });
   };
 
   const toggleRowItemMode = (idx: number, mode: "new" | "existing") => {
@@ -875,6 +1310,7 @@ export function UnifiedEntryForm({
                           min={0}
                           step={500}
                           value={row.unitPrice}
+                          onFocus={(e) => e.currentTarget.select()}
                           onChange={(e) =>
                             updateRow(idx, {
                               unitPrice: Number(e.target.value),
@@ -892,131 +1328,73 @@ export function UnifiedEntryForm({
                           type="number"
                           min={0}
                           value={row.incomingQty}
+                          onFocus={(e) => e.currentTarget.select()}
                           onChange={(e) =>
-                            updateRow(idx, {
-                              incomingQty: Number(e.target.value),
-                            })
+                            handleRowIncomingChange(
+                              idx,
+                              Number(e.target.value),
+                              comp.existingRef?.remainingQty ?? 0
+                            )
                           }
                           className="w-full rounded-xl border-2 border-[#047857] bg-white px-3.5 py-2.5 text-sm font-extrabold text-slate-900 focus:outline-none"
                         />
                       </div>
                     </div>
 
-                    {/* Bottom Sub-box: Unit Distribution */}
-                    <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="text-xs sm:text-sm font-extrabold text-slate-800 flex items-center gap-2">
-                          <Layers className="h-4 w-4 text-[#047857]" />
-                          Pembagian ke Unit Kerja Penerima
-                          <span className="font-normal text-slate-500">
-                            (Tersedia untuk dibagi: {comp.availablePool}{" "}
-                            {comp.unitLabel})
-                          </span>
-                        </div>
+                    {/* Bottom Sub-box: Auto-balancing Unit Distribution */}
+                    <UnitAllocationPanel
+                      title="Pembagian ke Unit Kerja Penerima"
+                      availablePool={comp.availablePool}
+                      unitLabel={comp.unitLabel}
+                      allocation={{
+                        qtyBrida: comp.qBrida,
+                        qtySstp: comp.qSstp,
+                        qtyKrs: comp.qKrs,
+                      }}
+                      onChangeUnit={(field, nextValue) =>
+                        handleRowUnitChange(
+                          idx,
+                          field,
+                          nextValue,
+                          comp.availablePool
+                        )
+                      }
+                      onSetAllBrida={() =>
+                        updateRow(idx, {
+                          qtyBrida: comp.availablePool,
+                          qtySstp: 0,
+                          qtyKrs: 0,
+                        })
+                      }
+                      onSplitEvenly={() =>
+                        updateRow(idx, splitEvenly(comp.availablePool))
+                      }
+                      onResetWarehouse={() =>
+                        updateRow(idx, {
+                          qtyBrida: 0,
+                          qtySstp: 0,
+                          qtyKrs: 0,
+                        })
+                      }
+                    />
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateRow(idx, {
-                                qtyBrida: comp.availablePool,
-                                qtySstp: 0,
-                                qtyKrs: 0,
-                              })
-                            }
-                            className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
-                          >
-                            Semua ke BRIDA
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateRow(idx, {
-                                qtyBrida: 0,
-                                qtySstp: 0,
-                                qtyKrs: 0,
-                              })
-                            }
-                            className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
-                          >
-                            Simpan di Gudang
-                          </button>
-                        </div>
+                    {/* Live Per-Card Summary */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-xs sm:text-sm">
+                      <div className="font-semibold text-slate-600">
+                        Total Harga Pengadaan:{" "}
+                        <strong className="font-mono text-slate-900">
+                          {formatRupiah(comp.subtotal)}
+                        </strong>
                       </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <label className="block text-xs font-bold text-slate-600 mb-1">
-                            BRIDA Provinsi Sumsel
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={row.qtyBrida}
-                            onChange={(e) =>
-                              updateRow(idx, {
-                                qtyBrida: Number(e.target.value),
-                              })
-                            }
-                            className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-base font-extrabold text-slate-900 focus:border-[#047857] focus:bg-white focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-600 mb-1">
-                            UPTB SSTP Sumsel
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={row.qtySstp}
-                            onChange={(e) =>
-                              updateRow(idx, {
-                                qtySstp: Number(e.target.value),
-                              })
-                            }
-                            className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-base font-extrabold text-slate-900 focus:border-[#047857] focus:bg-white focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-600 mb-1">
-                            UPTB KRS Sumsel
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={row.qtyKrs}
-                            onChange={(e) =>
-                              updateRow(idx, {
-                                qtyKrs: Number(e.target.value),
-                              })
-                            }
-                            className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-base font-extrabold text-slate-900 focus:border-[#047857] focus:bg-white focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Live Per-Card Summary */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs sm:text-sm">
-                        <div className="font-semibold text-slate-600">
-                          Total Harga Pengadaan:{" "}
-                          <strong className="font-mono text-slate-900">
-                            {formatRupiah(comp.subtotal)}
-                          </strong>
-                        </div>
-                        {comp.isOver ? (
-                          <div className="inline-flex items-center gap-1.5 font-extrabold text-rose-700">
-                            <ShieldAlert className="h-4 w-4" />
-                            Pembagian ({comp.outSum}) melebihi stok tersedia (
-                            {comp.availablePool} {comp.unitLabel})!
-                          </div>
-                        ) : (
-                          <div className="font-bold text-emerald-800">
-                            Sisa Stok Gudang:{" "}
-                            <span className="font-extrabold">
-                              {comp.remaining} {comp.unitLabel}
-                            </span>
-                          </div>
-                        )}
+                      <div
+                        className={`font-bold ${
+                          comp.isOver ? "text-rose-700" : "text-emerald-800"
+                        }`}
+                      >
+                        Sisa Stok Gudang:{" "}
+                        <span className="font-extrabold">
+                          {comp.remaining} {comp.unitLabel}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -1196,6 +1574,7 @@ export function UnifiedEntryForm({
                 min={0}
                 step={500}
                 value={editForm.unitPrice}
+                onFocus={(e) => e.currentTarget.select()}
                 onChange={(e) =>
                   setEditForm({
                     ...editForm,
@@ -1208,115 +1587,57 @@ export function UnifiedEntryForm({
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="text-sm font-extrabold text-slate-900">
-                Stok Masuk & Pembagian ke Unit Kerja
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEditForm((prev) => ({
-                      ...prev,
-                      qtyBrida: Number(prev.incomingQty) || 0,
-                      qtySstp: 0,
-                      qtyKrs: 0,
-                    }))
-                  }
-                  className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
-                >
-                  Semua ke BRIDA
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEditForm((prev) => ({
-                      ...prev,
-                      qtyBrida: 0,
-                      qtySstp: 0,
-                      qtyKrs: 0,
-                    }))
-                  }
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
-                >
-                  Simpan di Gudang
-                </button>
-              </div>
+            <div className="max-w-xs">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Total Barang Masuk
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={editForm.incomingQty}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) =>
+                  handleEditIncomingChange(Number(e.target.value))
+                }
+                className="w-full rounded-xl border-2 border-[#047857] bg-white px-3.5 py-2.5 text-base font-extrabold text-slate-900 focus:outline-none"
+              />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Total Barang Masuk
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={editForm.incomingQty}
-                  onChange={(e) =>
-                    setEditForm({
-                      ...editForm,
-                      incomingQty: Number(e.target.value),
-                    })
-                  }
-                  className="w-full rounded-xl border-2 border-[#047857] bg-white px-3.5 py-2.5 text-base font-extrabold text-slate-900 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
-                  BRIDA Provinsi Sumsel
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={editForm.qtyBrida}
-                  onChange={(e) =>
-                    setEditForm({
-                      ...editForm,
-                      qtyBrida: Number(e.target.value),
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-extrabold text-slate-900 focus:border-[#047857] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
-                  UPTB SSTP Sumsel
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={editForm.qtySstp}
-                  onChange={(e) =>
-                    setEditForm({
-                      ...editForm,
-                      qtySstp: Number(e.target.value),
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-extrabold text-slate-900 focus:border-[#047857] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
-                  UPTB KRS Sumsel
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={editForm.qtyKrs}
-                  onChange={(e) =>
-                    setEditForm({
-                      ...editForm,
-                      qtyKrs: Number(e.target.value),
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-extrabold text-slate-900 focus:border-[#047857] focus:outline-none"
-                />
-              </div>
-            </div>
+            <UnitAllocationPanel
+              title="Stok Masuk & Pembagian ke Unit Kerja"
+              availablePool={sanitizeNonNegInt(
+                Number(editForm.incomingQty) || 0
+              )}
+              unitLabel={editForm.unit}
+              allocation={{
+                qtyBrida: editForm.qtyBrida,
+                qtySstp: editForm.qtySstp,
+                qtyKrs: editForm.qtyKrs,
+              }}
+              onChangeUnit={handleEditUnitChange}
+              onSetAllBrida={() =>
+                setEditForm((prev) => ({
+                  ...prev,
+                  qtyBrida: sanitizeNonNegInt(Number(prev.incomingQty) || 0),
+                  qtySstp: 0,
+                  qtyKrs: 0,
+                }))
+              }
+              onSplitEvenly={() =>
+                setEditForm((prev) => ({
+                  ...prev,
+                  ...splitEvenly(Number(prev.incomingQty) || 0),
+                }))
+              }
+              onResetWarehouse={() =>
+                setEditForm((prev) => ({
+                  ...prev,
+                  qtyBrida: 0,
+                  qtySstp: 0,
+                  qtyKrs: 0,
+                }))
+              }
+            />
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200 text-sm">
               <div className="font-semibold text-slate-700">
@@ -1328,20 +1649,16 @@ export function UnifiedEntryForm({
                   )}
                 </strong>
               </div>
-              {editIsOver ? (
-                <div className="inline-flex items-center gap-1.5 font-extrabold text-rose-700">
-                  <ShieldAlert className="h-4 w-4" />
-                  Total pembagian ({editOutTotal}) melebihi barang masuk (
-                  {editForm.incomingQty})!
-                </div>
-              ) : (
-                <div className="font-bold text-[#047857]">
-                  Sisa Stok Gudang:{" "}
-                  <span className="font-extrabold">
-                    {editRemaining} {editForm.unit}
-                  </span>
-                </div>
-              )}
+              <div
+                className={`font-bold ${
+                  editIsOver ? "text-rose-700" : "text-[#047857]"
+                }`}
+              >
+                Sisa Stok Gudang:{" "}
+                <span className="font-extrabold">
+                  {editRemaining} {editForm.unit}
+                </span>
+              </div>
             </div>
           </div>
 
