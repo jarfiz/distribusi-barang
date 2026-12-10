@@ -10,6 +10,7 @@ import {
   Mail,
   RotateCcw,
   ShieldCheck,
+  Tag,
   Trash2,
   Truck,
   User,
@@ -25,6 +26,7 @@ import {
 import {
   deleteVendorAction,
   deleteWorkUnitAction,
+  saveInventoryCategoryAction,
   saveVendorAction,
   saveWorkUnitAction,
 } from "@/lib/actions/crud";
@@ -70,6 +72,12 @@ export function SettingsPanel({
       })
     );
   }, [report.semester]);
+
+  // Category / Jenis Persediaan Universal state
+  const [categoryForm, setCategoryForm] = useState({
+    name: report.category.name,
+    code: report.category.code,
+  });
 
   // Vendor CRUD state
   const [editingVendorId, setEditingVendorId] = useState<string | null>(null);
@@ -314,7 +322,7 @@ export function SettingsPanel({
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Perbarui identitas pengurus dan alamat email yang digunakan untuk
-              masuk ke portal SI-BMD ALE.
+              masuk ke portal SI-BMD.
             </p>
           </div>
 
@@ -516,6 +524,144 @@ export function SettingsPanel({
           </div>
         </form>
       </section>
+
+      {/* CATEGORY / JENIS DISTRIBUSI BARANG UNIVERSAL */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          startTransition(async () => {
+            const res = await saveInventoryCategoryAction(categoryForm);
+            if (res.success) {
+              toast.success(res.message);
+              router.refresh();
+            } else {
+              toast.error(res.message);
+            }
+          });
+        }}
+        className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4"
+      >
+        <div className="border-b border-slate-200 pb-3">
+          <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <Tag className="h-5 w-5 text-[#047857]" />
+            Identitas Jenis / Kategori Distribusi Barang
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Sesuaikan nama bidang atau jenis barang yang dicatat (mis. Alat
+            Tulis Kantor, Persediaan Pakai Habis, atau Alat Listrik). Judul
+            ringkasan, kop 6 buku laporan, dan nama file Excel otomatis
+            mengikuti pengaturan ini.
+          </p>
+        </div>
+
+        {/* Preset Quick Chips */}
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Pilihan Cepat (Klik untuk Mengisi Otomatis)
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { code: "BPH", name: "Persediaan Barang Pakai Habis" },
+              { code: "ATK", name: "Alat Tulis Kantor (ATK)" },
+              { code: "ALE", name: "Komponen Alat Listrik dan Elektronik" },
+              { code: "BPK", name: "Bahan dan Perlengkapan Kantor" },
+              { code: "KBR", name: "Perlengkapan Kebersihan" },
+            ].map((preset) => {
+              const isSelected =
+                categoryForm.name.trim().toLowerCase() ===
+                  preset.name.toLowerCase() &&
+                categoryForm.code.trim().toUpperCase() === preset.code;
+              return (
+                <button
+                  key={preset.code}
+                  type="button"
+                  onClick={() =>
+                    setCategoryForm({ name: preset.name, code: preset.code })
+                  }
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                    isSelected
+                      ? "border-[#047857] bg-emerald-50 text-[#047857]"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  {preset.code} • {preset.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-sm">
+          <div className="sm:col-span-3">
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Nama Jenis / Kategori Barang *
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={120}
+              placeholder="Contoh: Persediaan Barang Pakai Habis"
+              value={categoryForm.name}
+              onChange={(e) =>
+                setCategoryForm({ ...categoryForm, name: e.target.value })
+              }
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-900 focus:border-[#047857] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Kode Singkat *
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={20}
+              placeholder="BPH"
+              value={categoryForm.code}
+              onChange={(e) =>
+                setCategoryForm({
+                  ...categoryForm,
+                  code: e.target.value.toUpperCase(),
+                })
+              }
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono font-bold uppercase text-slate-900 focus:border-[#047857] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Live Preview */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 space-y-1">
+          <div>
+            <span className="font-bold text-slate-700">Subjudul Buku Resmi: </span>
+            <span className="font-mono font-bold text-slate-900">
+              {(categoryForm.name.trim() || "PERSEDIAAN BARANG").toUpperCase()}{" "}
+              SEMESTER {report.semester === 2 ? "II" : "I"} TAHUN{" "}
+              {report.budgetYear}
+            </span>
+          </div>
+          <div>
+            <span className="font-bold text-slate-700">Nama File Excel: </span>
+            <span className="font-mono text-slate-800">
+              BUKU_TERIMA_DAN_KELUAR_
+              {categoryForm.code
+                .trim()
+                .replace(/[^A-Za-z0-9_-]+/g, "_")
+                .toUpperCase() || "BMD"}
+              _SMT_{report.semester === 2 ? "II" : "I"}_{report.budgetYear}.xlsx
+            </span>
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={isPending}
+            className="rounded-lg bg-[#047857] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-800 cursor-pointer disabled:opacity-50"
+          >
+            {isPending ? "Menyimpan..." : "Simpan Identitas Jenis Persediaan"}
+          </button>
+        </div>
+      </form>
 
       {/* 2-Column Master CRUD */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

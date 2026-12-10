@@ -59,8 +59,7 @@ export default function HomePage({
     <Suspense
       fallback={
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm sm:text-base font-bold text-slate-600">
-          Memuat Ringkasan Persediaan Komponen ALE BRIDA Provinsi Sumatera
-          Selatan...
+          Memuat Ringkasan Persediaan Barang BRIDA Provinsi Sumatera Selatan...
         </div>
       }
     >

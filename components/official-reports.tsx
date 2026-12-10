@@ -640,7 +640,7 @@ export function OfficialReports({
                 BUKU PENERIMAAN BARANG
               </h2>
               <p className="text-sm font-bold text-slate-700 uppercase">
-                KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER {semesterRoman}{" "}
+                {report.category.name.toUpperCase()} SEMESTER {semesterRoman}{" "}
                 TAHUN {report.budgetYear}
               </p>
             </div>
@@ -829,7 +829,7 @@ export function OfficialReports({
                 BUKU PENYALURAN / PEMBAGIAN BARANG PER UNIT KERJA
               </h2>
               <p className="text-sm font-bold text-slate-700 uppercase">
-                KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER {semesterRoman}{" "}
+                {report.category.name.toUpperCase()} SEMESTER {semesterRoman}{" "}
                 TAHUN {report.budgetYear}
               </p>
             </div>
@@ -1210,7 +1210,7 @@ export function OfficialReports({
                 BUKU PENGELUARAN BARANG
               </h2>
               <p className="text-sm font-bold text-slate-700 uppercase">
-                KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER {semesterRoman}{" "}
+                {report.category.name.toUpperCase()} SEMESTER {semesterRoman}{" "}
                 TAHUN {report.budgetYear}
               </p>
             </div>
@@ -1371,7 +1371,7 @@ export function OfficialReports({
             <div className="text-center border-b-2 border-slate-900 pb-3">
               <h2 className="text-lg font-extrabold uppercase">KARTU BARANG</h2>
               <p className="text-sm font-bold text-slate-700 uppercase">
-                KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER {semesterRoman}{" "}
+                {report.category.name.toUpperCase()} SEMESTER {semesterRoman}{" "}
                 TAHUN {report.budgetYear}
               </p>
             </div>
@@ -1472,7 +1472,7 @@ export function OfficialReports({
                 KARTU PERSEDIAAN BARANG
               </h2>
               <p className="text-sm font-bold text-slate-700 uppercase">
-                KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER {semesterRoman}{" "}
+                {report.category.name.toUpperCase()} SEMESTER {semesterRoman}{" "}
                 TAHUN {report.budgetYear}
               </p>
             </div>
@@ -1607,7 +1607,7 @@ export function OfficialReports({
                 BUKU BARANG PAKAI HABIS
               </h2>
               <p className="text-sm font-bold text-slate-700 uppercase">
-                KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER {semesterRoman}{" "}
+                {report.category.name.toUpperCase()} SEMESTER {semesterRoman}{" "}
                 TAHUN {report.budgetYear}
               </p>
             </div>

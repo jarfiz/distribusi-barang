@@ -39,7 +39,7 @@ export default function InputTerpaduPage({
     <Suspense
       fallback={
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm sm:text-base font-bold text-slate-600">
-          Memuat Formulir Terpadu SI-BMD ALE...
+          Memuat Formulir Terpadu SI-BMD...
         </div>
       }
     >

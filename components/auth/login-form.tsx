@@ -36,7 +36,7 @@ export function LoginForm() {
         setIsLoading(false);
         return;
       }
-      toast.success("Berhasil masuk! Selamat bekerja di SI-BMD ALE.");
+      toast.success("Berhasil masuk! Selamat bekerja di SI-BMD.");
       router.push("/");
       router.refresh();
     } catch (err) {
@@ -58,11 +58,11 @@ export function LoginForm() {
             <FileSpreadsheet className="h-9 w-9" />
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-[#0B2545]">
-            LOGIN SI-BMD ALE
+            LOGIN SI-BMD
           </h1>
           <p className="text-sm sm:text-base font-medium text-slate-600">
-            Sistem Informasi Buku Terima & Keluar Komponen Alat Listrik dan
-            Elektronik — BRIDA Provinsi Sumatera Selatan
+            Sistem Informasi Pencatatan &amp; Distribusi Persediaan Barang —
+            BRIDA Provinsi Sumatera Selatan
           </p>
         </div>
 
@@ -128,7 +128,7 @@ export function LoginForm() {
             <LogIn className="h-5 w-5" />
             {isLoading
               ? "Sedang Memeriksa Akun..."
-              : "MASUK KE PORTAL SI-BMD ALE"}
+              : "MASUK KE PORTAL SI-BMD"}
           </button>
         </form>
       </div>

@@ -1479,7 +1479,8 @@ export function ExcelWorkbook({
                 BUKU PENERIMAAN BARANG
               </h2>
               <p className="text-sm font-bold text-slate-700 uppercase">
-                KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER I TAHUN{" "}
+                {report.category.name.toUpperCase()} SEMESTER{" "}
+                {report.semester === 2 ? "II" : "I"} TAHUN{" "}
                 {report.budgetYear}
               </p>
             </div>
@@ -1736,7 +1737,8 @@ export function ExcelWorkbook({
                 BUKU PENYALURAN / PEMBAGIAN BARANG PER UNIT KERJA
               </h2>
               <p className="text-sm font-bold text-slate-700 uppercase">
-                KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER I TAHUN{" "}
+                {report.category.name.toUpperCase()} SEMESTER{" "}
+                {report.semester === 2 ? "II" : "I"} TAHUN{" "}
                 {report.budgetYear}
               </p>
             </div>
@@ -2139,7 +2141,8 @@ export function ExcelWorkbook({
                 BUKU PENGELUARAN BARANG
               </h2>
               <p className="text-sm font-bold text-slate-700 uppercase">
-                KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER I TAHUN{" "}
+                {report.category.name.toUpperCase()} SEMESTER{" "}
+                {report.semester === 2 ? "II" : "I"} TAHUN{" "}
                 {report.budgetYear}
               </p>
             </div>
@@ -2300,7 +2303,8 @@ export function ExcelWorkbook({
             <div className="text-center border-b-2 border-slate-900 pb-3">
               <h2 className="text-lg font-extrabold uppercase">KARTU BARANG</h2>
               <p className="text-sm font-bold text-slate-700 uppercase">
-                KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER I TAHUN{" "}
+                {report.category.name.toUpperCase()} SEMESTER{" "}
+                {report.semester === 2 ? "II" : "I"} TAHUN{" "}
                 {report.budgetYear}
               </p>
             </div>
@@ -2380,7 +2384,8 @@ export function ExcelWorkbook({
                 KARTU PERSEDIAAN BARANG
               </h2>
               <p className="text-sm font-bold text-slate-700 uppercase">
-                KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER I TAHUN{" "}
+                {report.category.name.toUpperCase()} SEMESTER{" "}
+                {report.semester === 2 ? "II" : "I"} TAHUN{" "}
                 {report.budgetYear}
               </p>
             </div>
@@ -2515,7 +2520,8 @@ export function ExcelWorkbook({
                 BUKU BARANG PAKAI HABIS
               </h2>
               <p className="text-sm font-bold text-slate-700 uppercase">
-                KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER I TAHUN{" "}
+                {report.category.name.toUpperCase()} SEMESTER{" "}
+                {report.semester === 2 ? "II" : "I"} TAHUN{" "}
                 {report.budgetYear}
               </p>
             </div>

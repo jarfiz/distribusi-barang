@@ -1,6 +1,7 @@
 import { asc, eq, and } from "drizzle-orm";
 import { db, ensureDbReady, isUsingNeonOrExternalPostgres } from "@/db";
 import {
+  categories,
   items,
   vendors,
   workUnits,
@@ -9,6 +10,7 @@ import {
   outgoingShipments,
   outgoingItems,
 } from "@/db/schema";
+import { INITIAL_CATEGORY } from "@/db/seed-data";
 
 export interface ItemStockSummary {
   itemId: string;
@@ -135,6 +137,11 @@ export interface FullInventoryReport {
   semester: number;
   budgetYear: number;
   isNeonConnected: boolean;
+  category: {
+    id: string;
+    code: string;
+    name: string;
+  };
   metrics: {
     totalItemsCount: number;
     totalIncomingQty: number;
@@ -169,6 +176,7 @@ export async function getFullInventoryReport(
   await ensureDbReady();
 
   const [
+    allCategories,
     allItems,
     allVendors,
     allUnits,
@@ -177,6 +185,7 @@ export async function getFullInventoryReport(
     allShipments,
     allOutgoingItems,
   ] = await Promise.all([
+    db.select().from(categories),
     db.select().from(items).orderBy(asc(items.sortOrder), asc(items.name)),
     db.select().from(vendors).orderBy(asc(vendors.name)),
     db.select().from(workUnits).orderBy(asc(workUnits.sortOrder)),
@@ -606,10 +615,20 @@ export async function getFullInventoryReport(
     (i) => i.remainingQty <= i.minimumStock
   );
 
+  const activeCategory =
+    allCategories.find((c) => c.id === INITIAL_CATEGORY.id) ??
+    allCategories[0] ??
+    INITIAL_CATEGORY;
+
   return {
     semester,
     budgetYear,
     isNeonConnected: isUsingNeonOrExternalPostgres(),
+    category: {
+      id: activeCategory.id,
+      code: activeCategory.code,
+      name: activeCategory.name,
+    },
     metrics: {
       totalItemsCount: stockSummaries.length,
       totalIncomingQty,

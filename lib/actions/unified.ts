@@ -215,8 +215,7 @@ export async function saveUnifiedProcurementAction(
             : null,
           semester,
           budgetYear,
-          notes:
-            data.notes?.trim() || "Pengadaan Komponen Alat Listrik & Elektronik",
+          notes: data.notes?.trim() || "Pengadaan Barang Persediaan",
         });
       }
     }

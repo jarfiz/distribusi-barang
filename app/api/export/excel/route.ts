@@ -86,10 +86,10 @@ export async function GET(request: Request) {
 
   const report = await getFullInventoryReport(semester, budgetYear);
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "SI-BMD ALE BRIDA Provinsi Sumatera Selatan";
+  workbook.creator = "SI-BMD BRIDA Provinsi Sumatera Selatan";
   workbook.created = new Date();
 
-  const subtitleText = `KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER ${semesterRoman} TAHUN ${budgetYear}`;
+  const subtitleText = `${report.category.name.toUpperCase()} SEMESTER ${semesterRoman} TAHUN ${budgetYear}`;
 
   // ============================================================================
   // SHEET 1: Terima (Buku Penerimaan Barang)
@@ -599,7 +599,10 @@ export async function GET(request: Request) {
   }
 
   const buffer = await workbook.xlsx.writeBuffer();
-  const filename = `BUKU_TERIMA_DAN_KELUAR_ALE_SMT_${semesterRoman}_${budgetYear}.xlsx`;
+  const safeCode =
+    report.category.code.replace(/[^A-Za-z0-9_-]+/g, "_").toUpperCase() ||
+    "BMD";
+  const filename = `BUKU_TERIMA_DAN_KELUAR_${safeCode}_SMT_${semesterRoman}_${budgetYear}.xlsx`;
 
   return new Response(buffer, {
     status: 200,

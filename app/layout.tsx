@@ -16,9 +16,9 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title:
-    "Buku Terima & Keluar Barang ALE | BRIDA Provinsi Sumatera Selatan",
+    "SI-BMD | Sistem Pencatatan & Distribusi Persediaan — BRIDA Provinsi Sumatera Selatan",
   description:
-    "Aplikasi Buku Penerimaan dan Pengeluaran Komponen Alat Listrik dan Elektronik BRIDA Provinsi Sumatera Selatan",
+    "Sistem Informasi Buku Penerimaan, Pengeluaran, dan Distribusi Persediaan Barang BRIDA Provinsi Sumatera Selatan",
 };
 
 export default function RootLayout({

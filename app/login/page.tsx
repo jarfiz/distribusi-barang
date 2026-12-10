@@ -16,7 +16,7 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <div className="mx-auto max-w-xl py-16 text-center font-bold text-slate-600">
-          Memuat Halaman Login SI-BMD ALE...
+          Memuat Halaman Login SI-BMD...
         </div>
       }
     >

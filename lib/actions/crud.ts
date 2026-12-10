@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { eq, and, asc } from "drizzle-orm";
 import { db, ensureDbReady } from "@/db";
 import {
+  categories,
   items,
   vendors,
   workUnits,
@@ -325,7 +326,7 @@ export async function updateReceiptHeaderAction(
           : null,
         semester,
         budgetYear,
-        notes: payload.notes?.trim() || "Penerimaan Barang Komponen ALE",
+        notes: payload.notes?.trim() || "Penerimaan Barang Persediaan",
       });
     } else {
       await db
@@ -880,6 +881,84 @@ export async function deleteWorkUnitAction(
   } catch (err) {
     console.error("deleteWorkUnitAction error:", err);
     return { success: false, message: "Gagal menghapus unit kerja." };
+  }
+}
+
+// ============================================================================
+// 6. KATEGORI / JENIS PERSEDIAAN UNIVERSAL
+// ============================================================================
+
+export async function saveInventoryCategoryAction(payload: {
+  name: string;
+  code: string;
+}): Promise<{ success: boolean; message: string }> {
+  try {
+    await requireAuthenticatedUser();
+    await ensureDbReady();
+
+    const name = payload.name?.trim();
+    const code = payload.code
+      ?.trim()
+      .toUpperCase()
+      .replace(/\s+/g, "-");
+
+    if (!name) {
+      return {
+        success: false,
+        message: "Nama jenis / kategori persediaan wajib diisi.",
+      };
+    }
+    if (name.length > 120) {
+      return {
+        success: false,
+        message: "Nama jenis / kategori maksimal 120 karakter.",
+      };
+    }
+    if (!code) {
+      return {
+        success: false,
+        message: "Kode singkat kategori wajib diisi (contoh: BPH, ATK, ALE).",
+      };
+    }
+    if (code.length > 20) {
+      return {
+        success: false,
+        message: "Kode singkat kategori maksimal 20 karakter.",
+      };
+    }
+
+    const existing = await db
+      .select()
+      .from(categories)
+      .where(eq(categories.id, INITIAL_CATEGORY.id));
+
+    if (existing[0]) {
+      await db
+        .update(categories)
+        .set({ name, code })
+        .where(eq(categories.id, INITIAL_CATEGORY.id));
+    } else {
+      await db.insert(categories).values({
+        id: INITIAL_CATEGORY.id,
+        code,
+        name,
+      });
+    }
+
+    revalidateAll();
+    revalidatePath("/input");
+    revalidatePath("/pengaturan");
+
+    return {
+      success: true,
+      message: `Jenis persediaan diperbarui menjadi "${name}" (${code}).`,
+    };
+  } catch (err) {
+    console.error("saveInventoryCategoryAction error:", err);
+    return {
+      success: false,
+      message: "Gagal menyimpan jenis / kategori persediaan.",
+    };
   }
 }
 

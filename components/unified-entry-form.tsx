@@ -1130,7 +1130,7 @@ export function UnifiedEntryForm({
                         </label>
                         <input
                           type="text"
-                          placeholder="Contoh: Pengadaan Komponen ALE Semester I"
+                          placeholder="Contoh: Pengadaan Barang Persediaan Semester I"
                           value={notes}
                           onChange={(e) => setNotes(e.target.value)}
                           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"

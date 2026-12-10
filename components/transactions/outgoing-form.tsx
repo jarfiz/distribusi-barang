@@ -294,7 +294,7 @@ export function OutgoingTransactionForm({
                 </label>
                 <input
                   type="text"
-                  placeholder="Penyaluran Komponen ALE"
+                  placeholder="Penyaluran Barang Persediaan"
                   {...register("notes")}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
                 />
@@ -330,7 +330,7 @@ export function OutgoingTransactionForm({
             <thead>
               <tr className="bg-slate-800 text-white font-semibold">
                 <th className="py-2.5 px-3 w-12 text-center">No</th>
-                <th className="py-2.5 px-3">Pilih Barang (Komponen ALE)</th>
+                <th className="py-2.5 px-3">Pilih Barang Persediaan</th>
                 <th className="py-2.5 px-3 w-36 text-center">Stok Tersedia</th>
                 <th className="py-2.5 px-3 w-28 text-center">Qty Keluar</th>
                 <th className="py-2.5 px-3 w-40 text-right">Subtotal (Rp)</th>

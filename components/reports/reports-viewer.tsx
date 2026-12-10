@@ -224,7 +224,7 @@ export function ReportsViewer({
               {activeTab === "pakai-habis" && "BUKU BARANG PAKAI HABIS"}
             </h2>
             <p className="text-xs sm:text-sm font-bold text-slate-700 uppercase">
-              KOMPONEN ALAT LISTRIK DAN ELEKTRONIK SEMESTER {semesterRoman}{" "}
+              {report.category.name.toUpperCase()} SEMESTER {semesterRoman}{" "}
               TAHUN {report.budgetYear}
             </p>
           </div>

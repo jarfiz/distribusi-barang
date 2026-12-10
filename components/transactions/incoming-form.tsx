@@ -367,7 +367,7 @@ export function IncomingTransactionForm({
                 </label>
                 <input
                   type="text"
-                  placeholder="Contoh: Pengadaan Komponen ALE Tahap II"
+                  placeholder="Contoh: Pengadaan Barang Persediaan Tahap II"
                   {...register("notes")}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
                 />

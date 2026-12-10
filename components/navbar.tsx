@@ -134,7 +134,7 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
   const handleLogout = async () => {
     setOpenProfileMenu(false);
     await signOut();
-    toast.success("Berhasil keluar dari sistem SI-BMD ALE.");
+    toast.success("Berhasil keluar dari sistem SI-BMD.");
     router.push("/login");
     router.refresh();
   };
@@ -154,7 +154,7 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
                   Pemerintah Provinsi Sumatera Selatan
                 </div>
                 <div className="text-base sm:text-lg font-extrabold tracking-tight text-white">
-                  SI-BMD ALE • BRIDA Provinsi Sumsel
+                  SI-BMD • BRIDA Provinsi Sumsel
                 </div>
               </div>
             </div>
@@ -224,7 +224,7 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
                   Pemprov Sumatera Selatan
                 </div>
                 <div className="text-sm font-extrabold text-white tracking-tight truncate">
-                  SI-BMD ALE • BRIDA
+                  SI-BMD • BRIDA
                 </div>
               </div>
             )}
@@ -414,7 +414,7 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
                   BRIDA Provinsi Sumatera Selatan
                 </div>
                 <div className="text-sm sm:text-base font-extrabold text-[#0B2545] truncate">
-                  SI-BMD ALE • Penatausahaan Persediaan Barang Pakai Habis
+                  SI-BMD • Pencatatan &amp; Distribusi Persediaan Barang
                 </div>
               </div>
             </div>
@@ -555,7 +555,7 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
             <span className="font-semibold text-slate-700">
               BRIDA Provinsi Sumatera Selatan — Penatausahaan Persediaan BMD
             </span>
-            <span>SI-BMD ALE • Komponen Alat Listrik & Elektronik</span>
+            <span>SI-BMD • Pencatatan &amp; Distribusi Persediaan</span>
           </div>
         </footer>
       </div>

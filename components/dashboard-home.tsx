@@ -131,7 +131,7 @@ export function DashboardHome({ report }: { report: FullInventoryReport }) {
             <span>Tahun Anggaran {report.budgetYear}</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-            Ringkasan Persediaan Komponen ALE
+            Ringkasan Persediaan — {report.category.name}
           </h1>
           <p className="text-sm text-slate-600">
             Pantau stok masuk, pembagian unit kerja, dan unduh 6 buku laporan
