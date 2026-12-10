@@ -39,6 +39,11 @@ import {
   resetDatabaseToInitialExcelAction,
   clearAllDataForOfficialUseAction,
 } from "@/lib/actions/transactions";
+import {
+  DEFAULT_UNIT_OPTIONS,
+  mergeUnitOptions,
+  UnitSelect,
+} from "@/components/ui/unit-select";
 import { formatDateId, formatRupiah, formatNumber } from "@/lib/utils";
 
 const WORKBOOK_SHEETS = [
@@ -86,8 +91,6 @@ const WORKBOOK_SHEETS = [
 
 export type SheetId = (typeof WORKBOOK_SHEETS)[number]["id"];
 
-const UNIT_OPTIONS = ["Buah", "Meter", "Set", "Btg", "Bks", "Kotak", "Roll", "Unit"];
-
 function toInputDate(dateVal: Date | string | null | undefined): string {
   if (!dateVal) return "2026-03-12";
   const d = typeof dateVal === "string" ? new Date(dateVal) : dateVal;
@@ -104,6 +107,15 @@ export function ExcelWorkbook({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [customUnits, setCustomUnits] = useState<string[]>([]);
+  const availableUnits = mergeUnitOptions(
+    DEFAULT_UNIT_OPTIONS,
+    report.stockSummaries.map((s) => s.unit),
+    customUnits
+  );
+  const handleAddCustomUnit = (unit: string) => {
+    setCustomUnits((prev) => mergeUnitOptions(prev, [unit]));
+  };
 
   const validSheet = WORKBOOK_SHEETS.some((s) => s.id === initialSheet)
     ? (initialSheet as SheetId)
@@ -885,19 +897,15 @@ export function ExcelWorkbook({
                     <label className="font-semibold text-slate-700 block mb-1">
                       Satuan
                     </label>
-                    <select
+                    <UnitSelect
                       value={rowForm.unit}
-                      onChange={(e) =>
-                        setRowForm({ ...rowForm, unit: e.target.value })
+                      onChange={(nextUnit) =>
+                        setRowForm({ ...rowForm, unit: nextUnit })
                       }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold focus:border-emerald-700 focus:outline-none"
-                    >
-                      {UNIT_OPTIONS.map((u) => (
-                        <option key={u} value={u}>
-                          {u}
-                        </option>
-                      ))}
-                    </select>
+                      options={availableUnits}
+                      onAddCustomUnit={handleAddCustomUnit}
+                      className="rounded-lg py-2"
+                    />
                   </div>
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
@@ -1202,19 +1210,16 @@ export function ExcelWorkbook({
                             />
                           </td>
                           <td className="border border-slate-300 px-2 py-2">
-                            <select
+                            <UnitSelect
+                              compact
                               value={rowForm.unit}
-                              onChange={(e) =>
-                                setRowForm({ ...rowForm, unit: e.target.value })
+                              onChange={(nextUnit) =>
+                                setRowForm({ ...rowForm, unit: nextUnit })
                               }
-                              className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 font-medium"
-                            >
-                              {UNIT_OPTIONS.map((u) => (
-                                <option key={u} value={u}>
-                                  {u}
-                                </option>
-                              ))}
-                            </select>
+                              options={availableUnits}
+                              onAddCustomUnit={handleAddCustomUnit}
+                              className="rounded-md font-medium"
+                            />
                           </td>
                           <td className="border border-slate-300 px-2 py-2">
                             <input

@@ -360,8 +360,19 @@ export async function GET(request: Request) {
   // ============================================================================
   const wsKartuBrg = workbook.addWorksheet("Kartu Barang");
   addKopDinas(wsKartuBrg, "KARTU BARANG", subtitleText);
+  const dynamicUnits = Array.from(
+    new Set(
+      report.stockSummaries
+        .map((s) => s.unit?.trim())
+        .filter((u): u is string => Boolean(u))
+    )
+  );
   wsKartuBrg.getCell("A7").value = "SATUAN UKURAN";
-  wsKartuBrg.getCell("C7").value = ": Buah, set, meter, batang, kotak";
+  wsKartuBrg.getCell("C7").value = `: ${
+    dynamicUnits.length > 0
+      ? dynamicUnits.join(", ")
+      : "Buah, set, meter, batang, kotak"
+  }`;
   wsKartuBrg.getCell("A7").font = { name: "Arial", size: 9, bold: true };
   wsKartuBrg.getCell("C7").font = { name: "Arial", size: 9, bold: true };
 

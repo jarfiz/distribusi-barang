@@ -17,6 +17,11 @@ import {
   type IncomingReceiptInput,
 } from "@/lib/actions/transactions";
 import type { ItemStockSummary } from "@/lib/services/inventory";
+import {
+  DEFAULT_UNIT_OPTIONS,
+  mergeUnitOptions,
+  UnitSelect,
+} from "@/components/ui/unit-select";
 import { formatRupiah } from "@/lib/utils";
 
 interface VendorOption {
@@ -24,17 +29,6 @@ interface VendorOption {
   name: string;
   address: string | null;
 }
-
-const UNIT_OPTIONS = [
-  "Buah",
-  "Meter",
-  "Set",
-  "Btg",
-  "Bks",
-  "Kotak",
-  "Roll",
-  "Unit",
-];
 
 export function IncomingTransactionForm({
   items,
@@ -50,6 +44,15 @@ export function IncomingTransactionForm({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [customUnits, setCustomUnits] = useState<string[]>([]);
+  const availableUnits = mergeUnitOptions(
+    DEFAULT_UNIT_OPTIONS,
+    items.map((i) => i.unit),
+    customUnits
+  );
+  const handleAddCustomUnit = (unit: string) => {
+    setCustomUnits((prev) => mergeUnitOptions(prev, [unit]));
+  };
 
   const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -467,16 +470,15 @@ export function IncomingTransactionForm({
                               {...register(`rows.${index}.newItemSpecification`)}
                               className="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm focus:border-emerald-700 focus:outline-none"
                             />
-                            <select
-                              {...register(`rows.${index}.newItemUnit`)}
-                              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs sm:text-sm font-medium"
-                            >
-                              {UNIT_OPTIONS.map((u) => (
-                                <option key={u} value={u}>
-                                  {u}
-                                </option>
-                              ))}
-                            </select>
+                            <UnitSelect
+                              compact
+                              value={watchedRows?.[index]?.newItemUnit ?? "Buah"}
+                              onChange={(nextUnit) =>
+                                setValue(`rows.${index}.newItemUnit`, nextUnit)
+                              }
+                              options={availableUnits}
+                              onAddCustomUnit={handleAddCustomUnit}
+                            />
                           </div>
                           {items.length > 0 && (
                             <button

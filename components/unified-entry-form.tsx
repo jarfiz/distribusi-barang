@@ -24,18 +24,12 @@ import {
   saveUnifiedProcurementAction,
   type UnifiedEntryRowInput,
 } from "@/lib/actions/unified";
+import {
+  DEFAULT_UNIT_OPTIONS,
+  mergeUnitOptions,
+  UnitSelect,
+} from "@/components/ui/unit-select";
 import { formatDateId, formatNumber, formatRupiah } from "@/lib/utils";
-
-const UNIT_OPTIONS = [
-  "Buah",
-  "Meter",
-  "Set",
-  "Btg",
-  "Bks",
-  "Kotak",
-  "Roll",
-  "Unit",
-];
 
 function createEmptyRow(defaultYear: number): UnifiedEntryRowInput {
   void defaultYear;
@@ -64,6 +58,15 @@ export function UnifiedEntryForm({
   const [isPending, startTransition] = useTransition();
 
   const existingItems = report.stockSummaries;
+  const [customUnits, setCustomUnits] = useState<string[]>([]);
+  const availableUnits = mergeUnitOptions(
+    DEFAULT_UNIT_OPTIONS,
+    existingItems.map((i) => i.unit),
+    customUnits
+  );
+  const handleAddCustomUnit = (unit: string) => {
+    setCustomUnits((prev) => mergeUnitOptions(prev, [unit]));
+  };
   const initialEditTarget =
     (editItemId && existingItems.find((i) => i.itemId === editItemId)) ||
     existingItems[0];
@@ -852,19 +855,14 @@ export function UnifiedEntryForm({
                             {comp.unitLabel}
                           </div>
                         ) : (
-                          <select
+                          <UnitSelect
                             value={row.unit}
-                            onChange={(e) =>
-                              updateRow(idx, { unit: e.target.value })
+                            onChange={(nextUnit) =>
+                              updateRow(idx, { unit: nextUnit })
                             }
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-[#047857] focus:outline-none"
-                          >
-                            {UNIT_OPTIONS.map((u) => (
-                              <option key={u} value={u}>
-                                {u}
-                              </option>
-                            ))}
-                          </select>
+                            options={availableUnits}
+                            onAddCustomUnit={handleAddCustomUnit}
+                          />
                         )}
                       </div>
 
@@ -1179,19 +1177,14 @@ export function UnifiedEntryForm({
               <label className="block text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
                 Satuan
               </label>
-              <select
+              <UnitSelect
                 value={editForm.unit}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, unit: e.target.value })
+                onChange={(nextUnit) =>
+                  setEditForm({ ...editForm, unit: nextUnit })
                 }
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-[#047857] focus:outline-none"
-              >
-                {UNIT_OPTIONS.map((u) => (
-                  <option key={u} value={u}>
-                    {u}
-                  </option>
-                ))}
-              </select>
+                options={availableUnits}
+                onAddCustomUnit={handleAddCustomUnit}
+              />
             </div>
 
             <div>

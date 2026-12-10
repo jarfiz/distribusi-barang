@@ -23,7 +23,7 @@ const unifiedRowSchema = z.object({
   itemId: z.string().optional(),
   name: z.string().optional(),
   specification: z.string().optional(),
-  unit: z.string().default("Buah"),
+  unit: z.string().max(50, "Nama satuan maksimal 50 karakter").default("Buah"),
   unitPrice: z.coerce.number().min(0, "Harga satuan tidak valid"),
   incomingQty: z.coerce.number().int().min(0, "Jumlah masuk minimal 0"),
   qtyBrida: z.coerce.number().int().min(0).default(0),
