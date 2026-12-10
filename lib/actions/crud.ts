@@ -386,11 +386,27 @@ export async function deleteIncomingReceiptAction(
   }
 }
 
-export async function updateIncomingItemRowAction(payload: {
+export interface UpdateIncomingItemRowPayload {
   incomingItemId: string;
   quantity: number;
   unitPrice: number;
-}): Promise<{ success: boolean; message: string }> {
+  itemName?: string;
+  specification?: string;
+  unit?: string;
+  receiptDate?: string;
+  vendorId?: string;
+  invoiceNo?: string;
+  invoiceDate?: string;
+  bastNo?: string;
+  bastDate?: string;
+  orderNo?: string;
+  orderDate?: string;
+  notes?: string;
+}
+
+export async function updateIncomingItemRowAction(
+  payload: UpdateIncomingItemRowPayload
+): Promise<{ success: boolean; message: string }> {
   try {
     await requireAuthenticatedUser();
     await ensureDbReady();
@@ -402,13 +418,145 @@ export async function updateIncomingItemRowAction(payload: {
       .from(incomingItems)
       .where(eq(incomingItems.id, payload.incomingItemId));
 
-    if (existing[0]) {
-      await db
-        .update(items)
-        .set({ defaultPrice: price, updatedAt: new Date() })
-        .where(eq(items.id, existing[0].itemId));
+    const existingRow = existing[0];
+    if (!existingRow) {
+      return {
+        success: false,
+        message: "Baris penerimaan tidak ditemukan.",
+      };
     }
 
+    const parentReceipts = await db
+      .select()
+      .from(incomingReceipts)
+      .where(eq(incomingReceipts.id, existingRow.receiptId));
+
+    const receipt = parentReceipts[0];
+    if (!receipt) {
+      return {
+        success: false,
+        message: "Dokumen faktur penerimaan tidak ditemukan.",
+      };
+    }
+
+    // Validate item fields if provided
+    let nextName: string | undefined;
+    if (payload.itemName !== undefined) {
+      nextName = payload.itemName.trim();
+      if (!nextName) {
+        return {
+          success: false,
+          message: "Nama barang tidak boleh kosong.",
+        };
+      }
+    }
+
+    let nextUnit: string | undefined;
+    if (payload.unit !== undefined) {
+      nextUnit = payload.unit.trim() || "Buah";
+      if (nextUnit.length > 50) {
+        return {
+          success: false,
+          message: "Nama satuan maksimal 50 karakter.",
+        };
+      }
+    }
+
+    // Stock protection: total incoming in this period must remain >= total outgoing
+    const periodIncomingRows = await db
+      .select({
+        id: incomingItems.id,
+        quantity: incomingItems.quantity,
+      })
+      .from(incomingItems)
+      .innerJoin(
+        incomingReceipts,
+        eq(incomingItems.receiptId, incomingReceipts.id)
+      )
+      .where(
+        and(
+          eq(incomingItems.itemId, existingRow.itemId),
+          eq(incomingReceipts.semester, receipt.semester),
+          eq(incomingReceipts.budgetYear, receipt.budgetYear)
+        )
+      );
+
+    const otherIncomingQty = periodIncomingRows
+      .filter((r) => r.id !== payload.incomingItemId)
+      .reduce((acc, r) => acc + r.quantity, 0);
+    const projectedIncoming = otherIncomingQty + qty;
+
+    const periodOutgoingRows = await db
+      .select({
+        quantity: outgoingItems.quantity,
+      })
+      .from(outgoingItems)
+      .innerJoin(
+        outgoingShipments,
+        eq(outgoingItems.shipmentId, outgoingShipments.id)
+      )
+      .where(
+        and(
+          eq(outgoingItems.itemId, existingRow.itemId),
+          eq(outgoingShipments.semester, receipt.semester),
+          eq(outgoingShipments.budgetYear, receipt.budgetYear)
+        )
+      );
+
+    const totalOutgoing = periodOutgoingRows.reduce(
+      (acc, r) => acc + r.quantity,
+      0
+    );
+
+    if (projectedIncoming < totalOutgoing) {
+      return {
+        success: false,
+        message: `Kuantitas masuk (${qty}) tidak boleh dikurangi hingga total masuk (${projectedIncoming}) lebih kecil dari jumlah yang sudah disalurkan ke Unit Kerja (${totalOutgoing}).`,
+      };
+    }
+
+    // Validate receipt document fields if any provided
+    const hasReceiptPatch =
+      payload.receiptDate !== undefined ||
+      payload.vendorId !== undefined ||
+      payload.invoiceNo !== undefined ||
+      payload.invoiceDate !== undefined ||
+      payload.bastNo !== undefined ||
+      payload.bastDate !== undefined ||
+      payload.orderNo !== undefined ||
+      payload.orderDate !== undefined ||
+      payload.notes !== undefined;
+
+    if (hasReceiptPatch && payload.invoiceNo !== undefined && !payload.invoiceNo.trim()) {
+      return {
+        success: false,
+        message: "Nomor faktur wajib diisi.",
+      };
+    }
+
+    // Update master item
+    const itemPatch: {
+      defaultPrice: number;
+      updatedAt: Date;
+      name?: string;
+      specification?: string;
+      unit?: string;
+    } = {
+      defaultPrice: price,
+      updatedAt: new Date(),
+    };
+    if (nextName !== undefined) itemPatch.name = nextName;
+    if (payload.specification !== undefined) {
+      itemPatch.specification = payload.specification.trim() || "-";
+    }
+    if (nextUnit !== undefined) itemPatch.unit = nextUnit;
+
+    await db
+      .update(items)
+      .set(itemPatch)
+      .where(eq(items.id, existingRow.itemId));
+
+    // Update incoming line item
     await db
       .update(incomingItems)
       .set({
@@ -418,10 +566,60 @@ export async function updateIncomingItemRowAction(payload: {
       })
       .where(eq(incomingItems.id, payload.incomingItemId));
 
+    // Update parent receipt document if patched
+    if (hasReceiptPatch) {
+      const nextReceiptDate = payload.receiptDate?.trim()
+        ? new Date(`${payload.receiptDate.trim()}T08:00:00.000Z`)
+        : receipt.receiptDate;
+      const nextInvoiceDate = payload.invoiceDate?.trim()
+        ? new Date(`${payload.invoiceDate.trim()}T08:00:00.000Z`)
+        : payload.receiptDate?.trim()
+          ? nextReceiptDate
+          : receipt.invoiceDate;
+      const nextBastDate = payload.bastDate?.trim()
+        ? new Date(`${payload.bastDate.trim()}T08:00:00.000Z`)
+        : payload.receiptDate?.trim()
+          ? nextReceiptDate
+          : receipt.bastDate;
+
+      await db
+        .update(incomingReceipts)
+        .set({
+          receiptDate: nextReceiptDate,
+          vendorId: payload.vendorId?.trim() || receipt.vendorId,
+          invoiceNo:
+            payload.invoiceNo !== undefined
+              ? payload.invoiceNo.trim()
+              : receipt.invoiceNo,
+          invoiceDate: nextInvoiceDate,
+          bastNo:
+            payload.bastNo !== undefined
+              ? payload.bastNo.trim() || "-"
+              : receipt.bastNo,
+          bastDate: nextBastDate,
+          orderNo:
+            payload.orderNo !== undefined
+              ? payload.orderNo.trim() || null
+              : receipt.orderNo,
+          orderDate:
+            payload.orderDate !== undefined
+              ? payload.orderDate.trim()
+                ? new Date(`${payload.orderDate.trim()}T08:00:00.000Z`)
+                : null
+              : receipt.orderDate,
+          notes:
+            payload.notes !== undefined
+              ? payload.notes.trim() || null
+              : receipt.notes,
+        })
+        .where(eq(incomingReceipts.id, existingRow.receiptId));
+    }
+
     revalidateAll();
+    revalidatePath("/input");
     return {
       success: true,
-      message: "Baris penerimaan barang berhasil diperbarui!",
+      message: "Data baris penerimaan dan 6 laporan berhasil diperbarui!",
     };
   } catch (err) {
     console.error("updateIncomingItemRowAction error:", err);

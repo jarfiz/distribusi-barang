@@ -4,10 +4,10 @@ import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Check,
   Download,
   FileText,
   Filter,
+  Info,
   PackagePlus,
   Pencil,
   Printer,
@@ -16,7 +16,15 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { FullInventoryReport } from "@/lib/services/inventory";
+import type {
+  FullInventoryReport,
+  IncomingRowReport,
+} from "@/lib/services/inventory";
+import {
+  DEFAULT_UNIT_OPTIONS,
+  mergeUnitOptions,
+  UnitSelect,
+} from "@/components/ui/unit-select";
 import {
   deleteIncomingItemRowAction,
   deleteIncomingReceiptAction,
@@ -119,14 +127,70 @@ export function OfficialReports({
     notes: primaryReceipt?.notes ?? "",
   });
 
-  // Inline Receipt Row CRUD
-  const [editingIncomingRowId, setEditingIncomingRowId] = useState<
-    string | null
-  >(null);
+  // Inline Receipt Row CRUD (Full Modal)
+  const [customUnits, setCustomUnits] = useState<string[]>([]);
+  const availableUnits = mergeUnitOptions(
+    DEFAULT_UNIT_OPTIONS,
+    report.stockSummaries.map((s) => s.unit),
+    customUnits
+  );
+  const handleAddCustomUnit = (unit: string) => {
+    setCustomUnits((prev) => mergeUnitOptions(prev, [unit]));
+  };
+
+  const [editingIncomingRow, setEditingIncomingRow] =
+    useState<IncomingRowReport | null>(null);
   const [incRowForm, setIncRowForm] = useState({
+    itemName: "",
+    specification: "-",
+    unit: "Buah",
     quantity: 1,
     unitPrice: 0,
+    vendorId: report.master.vendors[0]?.id ?? "",
+    receiptDate: "2026-03-12",
+    invoiceNo: "",
+    invoiceDate: "2026-03-12",
+    bastNo: "",
+    bastDate: "2026-03-12",
+    orderNo: "",
+    orderDate: "",
+    notes: "",
   });
+
+  useEffect(() => {
+    if (!editingIncomingRow) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isPending) {
+        setEditingIncomingRow(null);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [editingIncomingRow, isPending]);
+
+  const openEditIncomingModal = (row: IncomingRowReport) => {
+    const matchedReceipt = report.master.receipts.find(
+      (r) => r.id === row.receiptId
+    );
+    setIncRowForm({
+      itemName: row.itemName,
+      specification: row.specification || "-",
+      unit: row.unit || "Buah",
+      quantity: row.quantity,
+      unitPrice: row.unitPrice,
+      vendorId:
+        matchedReceipt?.vendorId ?? report.master.vendors[0]?.id ?? "",
+      receiptDate: toInputDate(row.receiptDate),
+      invoiceNo: row.invoiceNo,
+      invoiceDate: toInputDate(row.invoiceDate),
+      bastNo: row.bastNo,
+      bastDate: toInputDate(row.bastDate),
+      orderNo: row.orderNo ?? "",
+      orderDate: row.orderDate ? toInputDate(row.orderDate) : "",
+      notes: row.notes ?? "",
+    });
+    setEditingIncomingRow(row);
+  };
 
   // Inline Shipment (SPPB) Header CRUD
   const [editingShipmentId, setEditingShipmentId] = useState<string | null>(
@@ -164,16 +228,43 @@ export function OfficialReports({
     });
   };
 
-  const handleSaveIncomingItemRow = (incomingItemId: string) => {
+  const handleSaveIncomingItemRow = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingIncomingRow) return;
+    if (!incRowForm.itemName.trim()) {
+      toast.error("Nama barang tidak boleh kosong.");
+      return;
+    }
+    if (!incRowForm.invoiceNo.trim()) {
+      toast.error("Nomor faktur wajib diisi.");
+      return;
+    }
+    if (incRowForm.quantity < 1) {
+      toast.error("Kuantitas masuk minimal 1.");
+      return;
+    }
+
     startTransition(async () => {
       const res = await updateIncomingItemRowAction({
-        incomingItemId,
+        incomingItemId: editingIncomingRow.id,
+        itemName: incRowForm.itemName,
+        specification: incRowForm.specification,
+        unit: incRowForm.unit,
         quantity: incRowForm.quantity,
         unitPrice: incRowForm.unitPrice,
+        vendorId: incRowForm.vendorId,
+        receiptDate: incRowForm.receiptDate,
+        invoiceNo: incRowForm.invoiceNo,
+        invoiceDate: incRowForm.invoiceDate,
+        bastNo: incRowForm.bastNo,
+        bastDate: incRowForm.bastDate,
+        orderNo: incRowForm.orderNo,
+        orderDate: incRowForm.orderDate,
+        notes: incRowForm.notes,
       });
       if (res.success) {
         toast.success(res.message);
-        setEditingIncomingRowId(null);
+        setEditingIncomingRow(null);
         router.refresh();
       } else {
         toast.error(res.message);
@@ -596,140 +687,72 @@ export function OfficialReports({
                   </tr>
                 </thead>
                 <tbody>
-                  {report.incomingRows.map((row) => {
-                    const isEditInc = editingIncomingRowId === row.id;
-                    return (
-                      <tr key={row.id} className="hover:bg-slate-50">
-                        <td className="border border-slate-800 px-2 py-2 text-center font-bold">
-                          {row.no}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center whitespace-nowrap">
-                          {row.isFirstInReceipt
-                            ? formatDateId(row.receiptDate)
-                            : ""}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 font-semibold">
-                          {row.isFirstInReceipt ? row.vendorName : ""}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 font-mono">
-                          {row.isFirstInReceipt ? row.invoiceNo : ""}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center whitespace-nowrap">
-                          {row.isFirstInReceipt
-                            ? formatDateId(row.invoiceDate)
-                            : ""}
-                        </td>
-                        <td className="border border-slate-800 px-3 py-2 font-bold text-slate-900">
-                          {row.itemName}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center font-bold">
-                          {isEditInc ? (
-                            <input
-                              type="number"
-                              min={1}
-                              value={incRowForm.quantity}
-                              onChange={(e) =>
-                                setIncRowForm({
-                                  ...incRowForm,
-                                  quantity: Number(e.target.value),
-                                })
-                              }
-                              className="w-20 rounded border border-[#047857] px-2 py-1 text-center font-bold"
-                            />
-                          ) : (
-                            row.quantity
-                          )}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center">
-                          {row.unit}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 text-right font-mono">
-                          {isEditInc ? (
-                            <input
-                              type="number"
-                              min={0}
-                              step={500}
-                              value={incRowForm.unitPrice}
-                              onChange={(e) =>
-                                setIncRowForm({
-                                  ...incRowForm,
-                                  unitPrice: Number(e.target.value),
-                                })
-                              }
-                              className="w-28 rounded border border-[#047857] px-2 py-1 text-right font-mono font-bold"
-                            />
-                          ) : (
-                            formatRupiah(row.unitPrice, false)
-                          )}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 text-right font-mono font-bold">
-                          {formatRupiah(
-                            isEditInc
-                              ? incRowForm.quantity * incRowForm.unitPrice
-                              : row.totalPrice,
-                            false
-                          )}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 text-center whitespace-nowrap">
-                          {row.isFirstInReceipt
-                            ? formatDateId(row.bastDate)
-                            : ""}
-                        </td>
-                        <td className="border border-slate-800 px-2 py-2 font-mono">
-                          {row.isFirstInReceipt ? row.bastNo : ""}
-                        </td>
-                        <td className="no-print border border-slate-800 px-2 py-2 text-center">
-                          {isEditInc ? (
-                            <div className="flex items-center justify-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleSaveIncomingItemRow(row.id)}
-                                className="inline-flex items-center gap-1 rounded bg-[#047857] px-2.5 py-1 text-xs font-bold text-white cursor-pointer"
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                Simpan
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingIncomingRowId(null)}
-                                className="rounded bg-slate-200 px-2 py-1 text-xs font-bold text-slate-700 cursor-pointer"
-                              >
-                                Batal
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="flex items-center justify-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingIncomingRowId(row.id);
-                                  setIncRowForm({
-                                    quantity: row.quantity,
-                                    unitPrice: row.unitPrice,
-                                  });
-                                }}
-                                className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-[#047857] hover:text-white cursor-pointer"
-                              >
-                                Ubah
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleDeleteIncomingItemRow(
-                                    row.id,
-                                    row.itemName
-                                  )
-                                }
-                                className="rounded border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
-                              >
-                                Hapus
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {report.incomingRows.map((row) => (
+                    <tr key={row.id} className="hover:bg-slate-50">
+                      <td className="border border-slate-800 px-2 py-2 text-center font-bold">
+                        {row.no}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-2 text-center whitespace-nowrap">
+                        {row.isFirstInReceipt
+                          ? formatDateId(row.receiptDate)
+                          : ""}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-2 font-semibold">
+                        {row.isFirstInReceipt ? row.vendorName : ""}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-2 font-mono">
+                        {row.isFirstInReceipt ? row.invoiceNo : ""}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-2 text-center whitespace-nowrap">
+                        {row.isFirstInReceipt
+                          ? formatDateId(row.invoiceDate)
+                          : ""}
+                      </td>
+                      <td className="border border-slate-800 px-3 py-2 font-bold text-slate-900">
+                        {row.itemName}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-2 text-center font-bold">
+                        {row.quantity}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-2 text-center">
+                        {row.unit}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-2 text-right font-mono">
+                        {formatRupiah(row.unitPrice, false)}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-2 text-right font-mono font-bold">
+                        {formatRupiah(row.totalPrice, false)}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-2 text-center whitespace-nowrap">
+                        {row.isFirstInReceipt
+                          ? formatDateId(row.bastDate)
+                          : ""}
+                      </td>
+                      <td className="border border-slate-800 px-2 py-2 font-mono">
+                        {row.isFirstInReceipt ? row.bastNo : ""}
+                      </td>
+                      <td className="no-print border border-slate-800 px-2 py-2 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditIncomingModal(row)}
+                            className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-[#047857] hover:text-white cursor-pointer"
+                          >
+                            Ubah
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDeleteIncomingItemRow(row.id, row.itemName)
+                            }
+                            className="rounded border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                   <tr className="bg-slate-200 font-extrabold text-slate-900">
                     <td
                       colSpan={6}
@@ -1696,6 +1719,379 @@ export function OfficialReports({
           </div>
         )}
       </div>
+
+      {/* MODAL EDIT FULL-ROW BUKU PENERIMAAN BARANG */}
+      {editingIncomingRow && (() => {
+        const itemSummary = report.stockSummaries.find(
+          (s) => s.itemId === editingIncomingRow.itemId
+        );
+        const distributedQty = itemSummary?.outgoingQty ?? 0;
+
+        return (
+          <div className="no-print fixed inset-0 z-50 bg-[#0B2545]/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="max-w-3xl w-full max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-xl border border-slate-200">
+              {/* Modal Header */}
+              <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-[#0B2545] text-white px-5 py-4 border-b-2 border-amber-500">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                    Buku Penerimaan Barang
+                  </div>
+                  <h3 className="text-base sm:text-lg font-extrabold">
+                    Ubah Data Penerimaan Barang (Baris #{editingIncomingRow.no})
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => setEditingIncomingRow(null)}
+                  className="rounded-lg p-1.5 text-slate-200 hover:bg-white/10 hover:text-white cursor-pointer disabled:opacity-50"
+                  title="Tutup"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <form
+                onSubmit={handleSaveIncomingItemRow}
+                className="p-5 sm:p-6 space-y-6"
+              >
+                {/* BAGIAN 1: DATA BARANG & KUANTITAS */}
+                <div className="space-y-4">
+                  <div className="border-b border-slate-200 pb-2">
+                    <h4 className="text-sm font-extrabold text-slate-900">
+                      1. Data Barang, Satuan, & Nilai Penerimaan
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      Perubahan nama, merek, atau satuan otomatis tersinkron ke
+                      seluruh 6 buku laporan kedinasan.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
+                    <div className="sm:col-span-2">
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Nama Barang *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={incRowForm.itemName}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            itemName: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-[#047857] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Merek / Ukuran
+                      </label>
+                      <input
+                        type="text"
+                        value={incRowForm.specification}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            specification: e.target.value,
+                          })
+                        }
+                        placeholder="Contoh: Schneider / Fort"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#047857] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Satuan
+                      </label>
+                      <UnitSelect
+                        value={incRowForm.unit}
+                        onChange={(nextUnit) =>
+                          setIncRowForm({ ...incRowForm, unit: nextUnit })
+                        }
+                        options={availableUnits}
+                        onAddCustomUnit={handleAddCustomUnit}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Kuantitas Masuk *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={1}
+                        value={incRowForm.quantity}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            quantity: Number(e.target.value),
+                          })
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:border-[#047857] focus:outline-none"
+                      />
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Sudah disalurkan ke Unit Kerja:{" "}
+                        <span className="font-bold text-slate-700">
+                          {formatNumber(distributedQty)} {incRowForm.unit}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Harga Satuan (Rp)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={500}
+                        value={incRowForm.unitPrice}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            unitPrice: Number(e.target.value),
+                          })
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-mono font-bold text-slate-900 focus:border-[#047857] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#047857]">
+                        Jumlah Harga (Otomatis)
+                      </span>
+                      <span className="text-base font-extrabold font-mono text-slate-900">
+                        {formatRupiah(
+                          Math.max(0, Number(incRowForm.quantity) || 0) *
+                            Math.max(0, Number(incRowForm.unitPrice) || 0)
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* BAGIAN 2: DATA DOKUMEN SURAT / FAKTUR & BAST */}
+                <div className="space-y-4">
+                  <div className="border-b border-slate-200 pb-2">
+                    <h4 className="text-sm font-extrabold text-slate-900">
+                      2. Data Dokumen Surat / Faktur & BAST
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      Ubah tanggal penerimaan, rekanan penyedia, nomor faktur,
+                      BAST, dan Surat Pesanan (SP).
+                    </p>
+                  </div>
+
+                  {editingIncomingRow.receiptRowSpan > 1 && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-900">
+                      <Info className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                      <span>
+                        Faktur ini memuat{" "}
+                        <strong>{editingIncomingRow.receiptRowSpan}</strong>{" "}
+                        jenis barang. Perubahan tanggal, penyedia (CV), nomor
+                        faktur, atau BAST akan berlaku untuk seluruh{" "}
+                        {editingIncomingRow.receiptRowSpan} barang dalam faktur
+                        ini.
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs sm:text-sm">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Dari / Rekanan (CV)
+                      </label>
+                      <select
+                        value={incRowForm.vendorId}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            vendorId: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-900 focus:border-[#047857] focus:outline-none"
+                      >
+                        {report.master.vendors.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Tanggal Terima
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={incRowForm.receiptDate}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            receiptDate: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-[#047857] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Nomor Faktur *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={incRowForm.invoiceNo}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            invoiceNo: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-slate-900 focus:border-[#047857] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Tanggal Faktur
+                      </label>
+                      <input
+                        type="date"
+                        value={incRowForm.invoiceDate}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            invoiceDate: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-[#047857] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Nomor BAST
+                      </label>
+                      <input
+                        type="text"
+                        value={incRowForm.bastNo}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            bastNo: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-slate-900 focus:border-[#047857] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Tanggal BAST
+                      </label>
+                      <input
+                        type="date"
+                        value={incRowForm.bastDate}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            bastDate: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-[#047857] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Nomor Surat Pesanan (SP)
+                      </label>
+                      <input
+                        type="text"
+                        value={incRowForm.orderNo}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            orderNo: e.target.value,
+                          })
+                        }
+                        placeholder="Opsional"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-slate-900 focus:border-[#047857] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Tanggal SP
+                      </label>
+                      <input
+                        type="date"
+                        value={incRowForm.orderDate}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            orderDate: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-[#047857] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Catatan
+                      </label>
+                      <input
+                        type="text"
+                        value={incRowForm.notes}
+                        onChange={(e) =>
+                          setIncRowForm({
+                            ...incRowForm,
+                            notes: e.target.value,
+                          })
+                        }
+                        placeholder="Opsional"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-[#047857] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Modal Footer */}
+                <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 pt-4">
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => setEditingIncomingRow(null)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                  >
+                    <X className="h-4 w-4" /> Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isPending}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#047857] px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-800 cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="h-4 w-4" />
+                    {isPending ? "Menyimpan..." : "Simpan Perubahan"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
