@@ -6,22 +6,17 @@ import {
   FileSpreadsheet,
   Lock,
   Mail,
-  User,
   Eye,
   EyeOff,
   LogIn,
-  UserPlus,
-  KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
-import { signIn, signUp } from "@/lib/auth-client";
+import { signIn } from "@/lib/auth-client";
 
 export function LoginForm() {
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("pengurusbarang@brida.sumselprov.go.id");
-  const [password, setPassword] = useState("brida2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -30,45 +25,20 @@ export function LoginForm() {
     setIsLoading(true);
 
     try {
-      if (mode === "login") {
-        const res = await signIn.email({
-          email: email.trim(),
-          password,
-        });
-        if (res.error) {
-          toast.error(
-            res.error.message || "Email atau Kata Sandi tidak sesuai."
-          );
-          setIsLoading(false);
-          return;
-        }
-        toast.success("Berhasil masuk! Selamat bekerja di SI-BMD ALE.");
-        router.push("/");
-        router.refresh();
-      } else {
-        if (!name.trim()) {
-          toast.error("Nama lengkap wajib diisi.");
-          setIsLoading(false);
-          return;
-        }
-        const res = await signUp.email({
-          name: name.trim(),
-          email: email.trim(),
-          password,
-        });
-        if (res.error) {
-          toast.error(
-            res.error.message || "Gagal mendaftarkan akun baru."
-          );
-          setIsLoading(false);
-          return;
-        }
-        toast.success(
-          `Akun "${name.trim()}" berhasil dibuat dan langsung masuk!`
+      const res = await signIn.email({
+        email: email.trim(),
+        password,
+      });
+      if (res.error) {
+        toast.error(
+          res.error.message || "Email atau Kata Sandi tidak sesuai."
         );
-        router.push("/");
-        router.refresh();
+        setIsLoading(false);
+        return;
       }
+      toast.success("Berhasil masuk! Selamat bekerja di SI-BMD ALE.");
+      router.push("/");
+      router.refresh();
     } catch (err) {
       toast.error(
         err instanceof Error
@@ -77,13 +47,6 @@ export function LoginForm() {
       );
       setIsLoading(false);
     }
-  };
-
-  const fillDefaultCredentials = () => {
-    setMode("login");
-    setEmail("pengurusbarang@brida.sumselprov.go.id");
-    setPassword("brida2026");
-    toast.info("Akun Pengurus Barang BRIDA telah diisi otomatis.");
   };
 
   return (
@@ -103,70 +66,19 @@ export function LoginForm() {
           </p>
         </div>
 
-        {/* Pilihan Masuk atau Daftar Akun Baru */}
-        <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-slate-100 p-1.5 border border-slate-200">
-          <button
-            type="button"
-            onClick={() => setMode("login")}
-            className={`flex items-center justify-center gap-2 rounded-xl py-3 px-4 text-sm sm:text-base font-extrabold transition-all cursor-pointer ${
-              mode === "login"
-                ? "bg-[#0B2545] text-white shadow-xs"
-                : "text-slate-700 hover:bg-slate-200"
-            }`}
-          >
-            <LogIn className="h-4 w-4" />
-            Masuk Aplikasi
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("register");
-              setName("");
-              setEmail("");
-              setPassword("");
-            }}
-            className={`flex items-center justify-center gap-2 rounded-xl py-3 px-4 text-sm sm:text-base font-extrabold transition-all cursor-pointer ${
-              mode === "register"
-                ? "bg-[#0B2545] text-white shadow-xs"
-                : "text-slate-700 hover:bg-slate-200"
-            }`}
-          >
-            <UserPlus className="h-4 w-4" />
-            Daftar Staf Baru
-          </button>
-        </div>
-
-        {/* Form Login / Register */}
+        {/* Form Login */}
         <form onSubmit={handleSubmit} className="space-y-5">
-          {mode === "register" && (
-            <div>
-              <label className="block text-sm sm:text-base font-extrabold text-slate-800 mb-1.5">
-                Nama Lengkap Pengurus / Staf:
-              </label>
-              <div className="relative">
-                <User className="absolute left-3.5 top-3.5 h-5 w-5 text-slate-400" />
-                <input
-                  type="text"
-                  required
-                  placeholder="Contoh: Bpk. H. Ahmad Fauzi"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-xl border-2 border-slate-300 bg-white pl-11 pr-4 py-3 text-base font-semibold text-slate-900 focus:border-emerald-700 focus:outline-none"
-                />
-              </div>
-            </div>
-          )}
-
           <div>
             <label className="block text-sm sm:text-base font-extrabold text-slate-800 mb-1.5">
-              Alamat Email Kedinasan / Staf:
+              Alamat Email:
             </label>
             <div className="relative">
               <Mail className="absolute left-3.5 top-3.5 h-5 w-5 text-slate-400" />
               <input
                 type="email"
                 required
-                placeholder="pengurusbarang@brida.sumselprov.go.id"
+                autoComplete="email"
+                placeholder="Masukkan alamat email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full rounded-xl border-2 border-slate-300 bg-white pl-11 pr-4 py-3 text-base font-semibold text-slate-900 focus:border-emerald-700 focus:outline-none"
@@ -184,7 +96,8 @@ export function LoginForm() {
                 type={showPassword ? "text" : "password"}
                 required
                 minLength={6}
-                placeholder="Minimal 6 karakter"
+                autoComplete="current-password"
+                placeholder="Masukkan kata sandi"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-xl border-2 border-slate-300 bg-white pl-11 pr-28 py-3 text-base font-semibold text-slate-900 focus:border-emerald-700 focus:outline-none"
@@ -212,50 +125,13 @@ export function LoginForm() {
             disabled={isLoading}
             className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[#047857] px-6 py-4 text-base sm:text-lg font-extrabold text-white shadow-sm hover:bg-emerald-800 transition-colors cursor-pointer disabled:opacity-60"
           >
-            {mode === "login" ? (
-              <>
-                <LogIn className="h-5 w-5" />
-                {isLoading
-                  ? "Sedang Memeriksa Akun..."
-                  : "MASUK KE PORTAL SI-BMD ALE"}
-              </>
-            ) : (
-              <>
-                <UserPlus className="h-5 w-5" />
-                {isLoading
-                  ? "Sedang Mendaftarkan Akun..."
-                  : "DAFTAR & MASUK SEKARANG"}
-              </>
-            )}
+            <LogIn className="h-5 w-5" />
+            {isLoading
+              ? "Sedang Memeriksa Akun..."
+              : "MASUK KE PORTAL SI-BMD ALE"}
           </button>
         </form>
-
-        {/* Kotak Bantuan Akun Resmi Default */}
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
-              <KeyRound className="h-4 w-4 text-emerald-700" />
-              Akun Standar Pengurus Barang BRIDA:
-            </div>
-            <button
-              type="button"
-              onClick={fillDefaultCredentials}
-              className="rounded-lg border border-emerald-700 bg-white px-3 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-700 hover:text-white transition-colors cursor-pointer"
-            >
-              Isi Otomatis
-            </button>
-          </div>
-          <div className="text-xs sm:text-sm text-slate-700 space-y-0.5 font-mono">
-            <div>
-              Email: <strong>pengurusbarang@brida.sumselprov.go.id</strong>
-            </div>
-            <div>
-              Sandi: <strong>brida2026</strong>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );
 }
-

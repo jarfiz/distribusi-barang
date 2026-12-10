@@ -349,7 +349,7 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
                 ? "bg-[#047857] text-white shadow-xs"
                 : "text-slate-200 hover:bg-white/10 hover:text-white"
             )}
-            title="Pengaturan (CV, Unit Kerja, & Reset Data)"
+            title="Pengaturan Akun, Master Data, & Reset Data"
           >
             <Settings className="h-5 w-5 shrink-0" />
             {!sidebarCollapsed && <span>4. Pengaturan</span>}
@@ -525,7 +525,7 @@ export function Navbar({ children }: { children?: React.ReactNode }) {
                         className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
                         <Settings className="h-4 w-4 text-slate-500" />
-                        Pengaturan & Master Data
+                        Pengaturan Akun & Master Data
                       </Link>
 
                       <button

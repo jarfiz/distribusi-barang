@@ -2,9 +2,26 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, RotateCcw, Trash2, Truck } from "lucide-react";
+import {
+  Building2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Mail,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  Truck,
+  User,
+} from "lucide-react";
 import { toast } from "sonner";
 import type { FullInventoryReport } from "@/lib/services/inventory";
+import {
+  authClient,
+  changeEmail,
+  changePassword,
+  updateUser,
+} from "@/lib/auth-client";
 import {
   deleteVendorAction,
   deleteWorkUnitAction,
@@ -16,9 +33,35 @@ import {
   resetDatabaseToInitialExcelAction,
 } from "@/lib/actions/transactions";
 
-export function SettingsPanel({ report }: { report: FullInventoryReport }) {
+export function SettingsPanel({
+  report,
+  currentUser,
+}: {
+  report: FullInventoryReport;
+  currentUser: { name: string; email: string };
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+
+  // Account Profile & Email state
+  const [activeEmail, setActiveEmail] = useState(currentUser.email);
+  const [activeName, setActiveName] = useState(currentUser.name);
+  const [profileForm, setProfileForm] = useState({
+    name: currentUser.name,
+    email: currentUser.email,
+  });
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  // Account Password state
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isSavingPassword, setIsSavingPassword] = useState(false);
 
   useEffect(() => {
     window.dispatchEvent(
@@ -84,21 +127,395 @@ export function SettingsPanel({ report }: { report: FullInventoryReport }) {
     });
   };
 
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = profileForm.name.trim();
+    const normalizedEmail = profileForm.email.trim().toLowerCase();
+
+    if (!trimmedName) {
+      toast.error("Nama pengurus/pengguna tidak boleh kosong.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      toast.error("Format alamat email tidak valid.");
+      return;
+    }
+
+    const nameChanged = trimmedName !== activeName.trim();
+    const emailChanged = normalizedEmail !== activeEmail.trim().toLowerCase();
+
+    if (!nameChanged && !emailChanged) {
+      toast.info("Tidak ada perubahan pada nama atau email login.");
+      return;
+    }
+
+    setIsSavingProfile(true);
+    try {
+      if (nameChanged) {
+        const resName = await updateUser({ name: trimmedName });
+        if (resName.error) {
+          toast.error(
+            resName.error.message || "Gagal memperbarui nama pengguna."
+          );
+          return;
+        }
+        setActiveName(trimmedName);
+      }
+
+      if (emailChanged) {
+        const resEmail = await changeEmail({ newEmail: normalizedEmail });
+        if (resEmail.error) {
+          toast.error(
+            resEmail.error.message || "Gagal memperbarui alamat email login."
+          );
+          return;
+        }
+      }
+
+      const refreshedSession = await authClient.getSession({
+        fetchOptions: { cache: "no-store" },
+      });
+      const updatedUser = refreshedSession?.data?.user;
+
+      if (emailChanged) {
+        if (
+          !updatedUser ||
+          updatedUser.email.toLowerCase() !== normalizedEmail
+        ) {
+          toast.error(
+            "Email tidak dapat diperbarui. Kemungkinan email tersebut sudah digunakan oleh akun lain."
+          );
+          return;
+        }
+        setActiveEmail(updatedUser.email);
+        setProfileForm((prev) => ({
+          ...prev,
+          name: updatedUser.name || trimmedName,
+          email: updatedUser.email,
+        }));
+      } else if (updatedUser) {
+        setActiveName(updatedUser.name);
+        setProfileForm((prev) => ({ ...prev, name: updatedUser.name }));
+      }
+
+      toast.success(
+        emailChanged && nameChanged
+          ? "Nama dan alamat email login berhasil diperbarui."
+          : emailChanged
+            ? "Alamat email login berhasil diperbarui."
+            : "Nama pengguna berhasil diperbarui."
+      );
+      router.refresh();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat memperbarui data akun."
+      );
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const { currentPassword, newPassword, confirmPassword } = passwordForm;
+
+    if (!currentPassword) {
+      toast.error("Masukkan kata sandi saat ini.");
+      return;
+    }
+    if (newPassword.length < 6) {
+      toast.error("Kata sandi baru minimal 6 karakter.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("Konfirmasi kata sandi baru tidak cocok.");
+      return;
+    }
+    if (newPassword === currentPassword) {
+      toast.error("Kata sandi baru harus berbeda dari kata sandi saat ini.");
+      return;
+    }
+
+    setIsSavingPassword(true);
+    try {
+      const res = await changePassword({
+        currentPassword,
+        newPassword,
+        revokeOtherSessions: true,
+      });
+
+      if (res.error) {
+        const code = res.error.code;
+        if (code === "INVALID_PASSWORD") {
+          toast.error("Kata sandi saat ini salah.");
+        } else if (code === "PASSWORD_TOO_SHORT") {
+          toast.error("Kata sandi baru terlalu pendek (minimal 6 karakter).");
+        } else if (code === "PASSWORD_TOO_LONG") {
+          toast.error("Kata sandi baru terlalu panjang.");
+        } else {
+          toast.error(res.error.message || "Gagal mengganti kata sandi.");
+        }
+        return;
+      }
+
+      setPasswordForm({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+      toast.success(
+        "Kata sandi berhasil diperbarui! Sesi di perangkat lain telah keluar otomatis."
+      );
+      router.refresh();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat mengganti kata sandi."
+      );
+    } finally {
+      setIsSavingPassword(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs">
         <div className="text-xs font-bold uppercase tracking-wider text-[#047857]">
-          Pengaturan Sistem & Master Data
+          Pengaturan Akun & Master Data
         </div>
         <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
-          Kelola Rekanan CV, Unit Kerja, & Data Awal
+          Kelola Akun Login, Rekanan CV, Unit Kerja, & Data Awal
         </h1>
         <p className="text-sm text-slate-600 mt-1">
-          Atur daftar penyedia barang (CV), unit kerja penerima barang, serta
-          reset data contoh untuk memulai penggunaan resmi.
+          Perbarui email dan kata sandi akun login Anda, atur daftar penyedia
+          barang (CV) dan unit kerja penerima, serta reset data contoh untuk
+          memulai penggunaan resmi.
         </p>
       </div>
+
+      {/* 2-Column Account & Security Settings */}
+      <section
+        id="akun"
+        className="grid grid-cols-1 lg:grid-cols-2 gap-6"
+      >
+        {/* LEFT: PROFILE & EMAIL */}
+        <form
+          onSubmit={handleSaveProfile}
+          className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4"
+        >
+          <div className="border-b border-slate-200 pb-3">
+            <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <Mail className="h-5 w-5 text-[#047857]" />
+              Ubah Nama & Email Login
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Perbarui identitas pengurus dan alamat email yang digunakan untuk
+              masuk ke portal SI-BMD ALE.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#047857]">
+                Email Login Aktif Saat Ini
+              </div>
+              <div className="text-sm font-bold text-slate-900 truncate font-mono">
+                {activeEmail}
+              </div>
+            </div>
+            <ShieldCheck className="h-5 w-5 shrink-0 text-[#047857]" />
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Nama Pengurus / Pengguna
+              </label>
+              <div className="relative">
+                <User className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  required
+                  value={profileForm.name}
+                  onChange={(e) =>
+                    setProfileForm({ ...profileForm, name: e.target.value })
+                  }
+                  placeholder="Nama lengkap pengurus"
+                  className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm font-semibold text-slate-900 focus:border-[#047857] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Alamat Email Login Baru
+              </label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <input
+                  type="email"
+                  required
+                  value={profileForm.email}
+                  onChange={(e) =>
+                    setProfileForm({ ...profileForm, email: e.target.value })
+                  }
+                  placeholder="nama@instansi.go.id"
+                  className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm font-semibold text-slate-900 focus:border-[#047857] focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="submit"
+              disabled={isSavingProfile}
+              className="rounded-lg bg-[#047857] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-800 cursor-pointer disabled:opacity-50"
+            >
+              {isSavingProfile
+                ? "Menyimpan..."
+                : "Simpan Perubahan Nama & Email"}
+            </button>
+          </div>
+        </form>
+
+        {/* RIGHT: CHANGE PASSWORD */}
+        <form
+          onSubmit={handleChangePassword}
+          className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4"
+        >
+          <div className="border-b border-slate-200 pb-3">
+            <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-[#047857]" />
+              Ganti Kata Sandi (Password)
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Ubah kata sandi akun Anda secara berkala. Minimal 6 karakter dan
+              wajib memasukkan kata sandi saat ini.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Kata Sandi Saat Ini
+              </label>
+              <div className="relative">
+                <input
+                  type={showCurrentPassword ? "text" : "password"}
+                  required
+                  autoComplete="current-password"
+                  value={passwordForm.currentPassword}
+                  onChange={(e) =>
+                    setPasswordForm({
+                      ...passwordForm,
+                      currentPassword: e.target.value,
+                    })
+                  }
+                  placeholder="Masukkan kata sandi saat ini"
+                  className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-10 py-2 text-sm font-semibold text-slate-900 focus:border-[#047857] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  title={showCurrentPassword ? "Sembunyikan" : "Lihat sandi"}
+                >
+                  {showCurrentPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Kata Sandi Baru (Minimal 6 karakter)
+              </label>
+              <div className="relative">
+                <input
+                  type={showNewPassword ? "text" : "password"}
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  value={passwordForm.newPassword}
+                  onChange={(e) =>
+                    setPasswordForm({
+                      ...passwordForm,
+                      newPassword: e.target.value,
+                    })
+                  }
+                  placeholder="Masukkan kata sandi baru"
+                  className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-10 py-2 text-sm font-semibold text-slate-900 focus:border-[#047857] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  title={showNewPassword ? "Sembunyikan" : "Lihat sandi"}
+                >
+                  {showNewPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Konfirmasi Kata Sandi Baru
+              </label>
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? "text" : "password"}
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  value={passwordForm.confirmPassword}
+                  onChange={(e) =>
+                    setPasswordForm({
+                      ...passwordForm,
+                      confirmPassword: e.target.value,
+                    })
+                  }
+                  placeholder="Ulangi kata sandi baru"
+                  className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-10 py-2 text-sm font-semibold text-slate-900 focus:border-[#047857] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  title={showConfirmPassword ? "Sembunyikan" : "Lihat sandi"}
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="submit"
+              disabled={isSavingPassword}
+              className="rounded-lg bg-[#0B2545] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+            >
+              {isSavingPassword ? "Memperbarui..." : "Perbarui Kata Sandi"}
+            </button>
+          </div>
+        </form>
+      </section>
 
       {/* 2-Column Master CRUD */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

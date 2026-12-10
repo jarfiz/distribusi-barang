@@ -31,8 +31,15 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
+    disableSignUp: true,
     minPasswordLength: 6,
     autoSignIn: true,
+  },
+  user: {
+    changeEmail: {
+      enabled: true,
+      updateEmailWithoutVerification: true,
+    },
   },
   plugins: [nextCookies()],
 });
@@ -48,13 +55,26 @@ export async function ensureAuthReady(): Promise<void> {
           .select({ value: count() })
           .from(schema.user);
         if ((existingUsers[0]?.value ?? 0) === 0) {
-          await auth.api.signUpEmail({
-            body: {
+          const ctx = await auth.$context;
+          const hashedPassword = await ctx.password.hash(
+            DEFAULT_OFFICIAL_ADMIN.password
+          );
+          const createdUser = await ctx.internalAdapter.createUser(
+            {
               name: DEFAULT_OFFICIAL_ADMIN.name,
-              email: DEFAULT_OFFICIAL_ADMIN.email,
-              password: DEFAULT_OFFICIAL_ADMIN.password,
+              email: DEFAULT_OFFICIAL_ADMIN.email.toLowerCase(),
+              emailVerified: false,
             },
-          });
+            { method: "email-password" }
+          );
+          if (createdUser) {
+            await ctx.internalAdapter.linkAccount({
+              userId: createdUser.id,
+              providerId: "credential",
+              accountId: createdUser.id,
+              password: hashedPassword,
+            });
+          }
         }
       } catch {
         // Ignore if concurrent request already created the default admin

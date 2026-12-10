@@ -22,7 +22,15 @@ async function PengaturanContent({
   const budgetYear = Number(params.year) || 2026;
   const report = await getFullInventoryReport(semester, budgetYear);
 
-  return <SettingsPanel report={report} />;
+  return (
+    <SettingsPanel
+      report={report}
+      currentUser={{
+        name: session.user.name,
+        email: session.user.email,
+      }}
+    />
+  );
 }
 
 export default function PengaturanPage({
